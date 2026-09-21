@@ -1,0 +1,106 @@
+app: prognose
+be:
+  replicaCount: 1
+  image:
+    repository: docker.io/prognosepolito/prognose-backend
+    tag: 1.9.10-postgres # Specify desired backend image version
+  containerPort: 8080
+  config:
+    # If using PostgreSQL, use the -postgresql image
+    # If using Oracle DB, use the -oracle image
+
+    # Specify dbUrl only if postgresql.enabled is set to false, as the application will not deploy its own PostgreSQL instance.
+    # dbUrl: "<db_url>" # Example Oracle: jdbc:oracle:thin:@//host:port/service_name, 
+    # Example Postgres: jdbc:postgresql://host:port/database
+    keycloakAuthServerUrl: https://keycloak.example.com
+    keycloakRealm: prognose
+    keycloakClientId: prognose-app
+  secrets:
+    # Provide dbUser and dbPassword only if postgresql.enabled is set to false, as the application will not deploy its own PostgreSQL instance.
+    # dbUser: <db_username>
+    # dbPassword: <db_password>
+    keycloakClientSecret: <keycloak_client_secret>
+  ingress:
+    host: prognose.example.com
+    path: /api
+  resources: {}
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  # limits:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+fe:
+  replicaCount: 1
+  image:
+    repository: docker.io/prognosepolito/prognose-frontend
+    tag: 1.5.15
+  config:
+    keycloakClientId: prognose-fe
+  ingress:
+    host: prognose.example.com
+  resources: {}
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  # limits:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+eventProcessor:
+  # Must stay at 1. The event processor polls for bookings that are due and posts a webhook,
+  # with no lock and no claim on the rows it picks up, so two replicas select the same booking
+  # and both send. A duplicate provisioning instruction installs a machine twice, and a
+  # duplicate teardown destroys one. See docs/scaling-the-event-processor.md.
+  replicaCount: 1
+  image:
+    repository: docker.io/prognosepolito/reservation-event-processor
+    tag: 0.1.20-postgres
+  containerPort: 8080
+  config:
+    keycloakClientId: prognose-app
+  secrets:
+    keycloakClientSecret: <keycloak_client_secret>
+  resources: {}
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  # limits:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+# PostgreSQL configuration section
+postgresql:
+  enabled: true # Set to true to deploy PostgreSQL alongside the application
+  image:
+    repository: postgres
+    tag: "15-alpine" # Specify desired PostgreSQL version
+  auth:
+    username: prognose_user
+    password: <db_password> # Set a secure password for the PostgreSQL user
+    database: prognosedb # Default database name
+  persistence:
+    enabled: true
+    storageClass: "" # Empty uses the cluster default; set it if your cluster has no default
+    size: 8Gi # Default PVC size
+  resources: {}
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  # limits:
+  #   cpu: 1000m
+  #   memory: 512Mi
+  # requests:
+  #   cpu: 500m
+  #   memory: 1Gi

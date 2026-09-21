@@ -26,7 +26,7 @@ services:
     # first start and the Go service would not — it validates the schema rather than writing
     # to it — so applying the schema up front is what lets both profiles use the same stack.
     volumes:
-      - ./fixtures/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../fixtures/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     ports:
       - "25432:5432"
     healthcheck:
