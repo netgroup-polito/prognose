@@ -1,0 +1,16 @@
+{
+  "name": "prognose-e2e-tests",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs the whole system, from the browser down to the object Metal3 would have acted on.",
+  "scripts": {
+    "test": "playwright test",
+    "contract": "node contract/check.mjs",
+    "install-browser": "playwright install --with-deps chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1"
+  },
+  "license": "Apache-2.0"
+}

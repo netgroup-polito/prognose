@@ -1,0 +1,243 @@
+# Every component of the system, plus a Kubernetes cluster to receive provisioning requests.
+#
+# No physical machine is involved. The code in these repositories stops at a PATCH on a
+# BareMetalHost object; Metal³ and Ironic are what read that object and install a server, and
+# they are not part of this system. So the cluster below has the BareMetalHost definition
+# installed but does not run the Metal³ operator, and the tests read the patched object back.
+#
+# Pick the backend with a profile. Every other container reaches it as "backend":
+#
+#   docker compose -f tests/e2e/compose.yaml --profile go   up -d
+#   docker compose -f tests/e2e/compose.yaml --profile java up -d
+#
+# Use tests/e2e/run.sh rather than calling this directly; it generates the machine
+# fixtures and seeds, in that order.
+
+name: prognose-integration
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: prognosedb
+      POSTGRES_USER: prognose_user
+      POSTGRES_PASSWORD: integration
+    # Postgres runs this before it accepts a connection. Java would build its own tables on
+    # first start and the Go service would not — it validates the schema rather than writing
+    # to it — so applying the schema up front is what lets both profiles use the same stack.
+    volumes:
+      - ./fixtures/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    ports:
+      - "25432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prognose_user -d prognosedb"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT: "8180"
+    # Built by keycloak/build-realm.mjs from the parity realm, which pins the user and group
+    # identifiers the seeded data refers to, plus this stack's own redirect address.
+    volumes:
+      - ./keycloak/import:/opt/keycloak/data/import:ro
+    ports:
+      - "28180:8180"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8180 && echo ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  # A control plane with no nodes. It stores objects and validates them against the Metal³
+  # schema; it does not run any workloads.
+  kubernetes:
+    image: rancher/k3s:v1.31.4-k3s1
+    command:
+      - server
+      - --disable-agent
+      - --disable=traefik,servicelb,metrics-server,local-storage
+      - --tls-san=kubernetes
+      - --write-kubeconfig=/output/kubeconfig.yaml
+      - --write-kubeconfig-mode=644
+    privileged: true
+    tmpfs:
+      - /run
+      - /var/run
+    volumes:
+      - kubeconfig:/output
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /output/kubeconfig.yaml"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  kubernetes-setup:
+    image: rancher/k3s:v1.31.4-k3s1
+    entrypoint: ["/bin/sh", "/setup.sh"]
+    depends_on:
+      kubernetes:
+        condition: service_healthy
+    volumes:
+      - kubeconfig:/output
+      - ./kubernetes/setup.sh:/setup.sh:ro
+      - ./kubernetes/baremetalhosts-crd.yaml:/fixtures/baremetalhosts-crd.yaml:ro
+      - ./kubernetes/hosts.generated.yaml:/fixtures/hosts.generated.yaml:ro
+    restart: "no"
+
+  # The receiver that runs in the lab, built from its own repository. Its pydantic models
+  # define which payloads are accepted, so a hand-written substitute would eventually
+  # disagree with it. Pin #main to a tag once the receiver starts publishing them.
+  provisioning-receiver:
+    build:
+      context: https://github.com/netgroup-polito/polito-server-provisioning-webhook.git#main
+    depends_on:
+      kubernetes-setup:
+        condition: service_completed_successfully
+    environment:
+      PORT: "5001"
+      LOG_LEVEL: DEBUG
+      K8S_NAMESPACE: metal3
+      KUBECONFIG: /output/kubeconfig-internal.yaml
+      WEBHOOK_SECRET: integration-secret
+      PROVISION_IMAGE: https://example.invalid/fallback.qcow2
+    volumes:
+      - kubeconfig:/output:ro
+    ports:
+      - "25001:5001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:5001/healthz')\""]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # The example receiver from examples/webhook-receiver/. It stores every payload it accepts, which is
+  # where contract/check.mjs reads them from, and it can be told to return an error so a
+  # test can check what the sender does with a refused delivery.
+  reference-receiver:
+    build:
+      context: ../../examples/webhook-receiver
+    environment:
+      WEBHOOK_SECRET: integration-secret
+    ports:
+      - "25002:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')\""]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  backend-go:
+    profiles: ["go"]
+    build:
+      context: ../../backend
+    networks:
+      default:
+        aliases: [backend]
+    depends_on: &backend-dependencies
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      provisioning-receiver:
+        condition: service_healthy
+      reference-receiver:
+        condition: service_healthy
+    environment: &backend-environment
+      SERVER_PORT: "8080"
+      DB_URL: jdbc:postgresql://postgres:5432/prognosedb
+      DB_USER: prognose_user
+      DB_PASSWORD: integration
+      KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8180
+      KEYCLOAK_REALM: resource-management
+      KEYCLOAK_CLIENT_ID: reservation-backend
+      KEYCLOAK_CLIENT_SECRET: SAoFYQ94ek3EfyPWMkdMglo6Ga1yxQSb
+      # Must match where the frontend is actually served, or every call the browser makes is
+      # refused by CORS and the page fills with "Failed to fetch".
+      FRONTEND_APP_URL: http://localhost:23000
+      LOG_LEVEL: info
+    ports:
+      - "28080:8080"
+
+  # The published Java image, kept as a reference. Running the same tests against both
+  # backends shows where they differ, and that stays possible after the Java source is
+  # deleted, because the image does not have to be.
+  backend-java:
+    profiles: ["java"]
+    image: docker.io/prognosepolito/prognose-backend:1.9.10-postgres
+    networks:
+      default:
+        aliases: [backend]
+    depends_on: *backend-dependencies
+    environment:
+      <<: *backend-environment
+      SPRING_PROFILES_ACTIVE: pro,postgres
+    ports:
+      - "28080:8080"
+
+  # In production this polls once a minute, which would make every provisioning test wait
+  # that long. The interval is already a configuration property, so the test lowers it.
+  #
+  # The published image rather than a build from source. The source is a submodule that the
+  # monorepo restructure removes, and this service starts under both backend profiles, so
+  # building it here would make the suite unrunnable the moment that directory goes. Pinned
+  # by digest because the tag is mutable and this is a reference, not a moving target.
+  event-processor:
+    image: docker.io/prognosepolito/reservation-event-processor:0.1.20-postgres@sha256:b965daa66f5007188d71b94c03a81688ca4370c183ae03567399ee505a944966
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: "8081"
+      # Both profiles, always. Only "pro" reads DB_URL — drop it and the service silently
+      # falls back to application.yml's localhost default and cannot reach any database.
+      SPRING_PROFILES_ACTIVE: pro,postgres
+      EVENT_PROCESSOR_RATE: "1000"
+      DB_URL: jdbc:postgresql://postgres:5432/prognosedb
+      DB_USER: prognose_user
+      DB_PASSWORD: integration
+      KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8180
+      KEYCLOAK_REALM: resource-management
+      KEYCLOAK_CLIENT_ID: reservation-event-processor
+      KEYCLOAK_CLIENT_SECRET: jNEhUZ4uYRUGCRUtbZ5OPPq7XVGyy3tQ
+    # Without this it counts as up the moment the container starts, and the suite would go
+    # on to assert about provisioning while the thing that provisions was still booting —
+    # or, as happened once, had already died.
+    # bash explicitly: /dev/tcp is a bash feature and CMD-SHELL runs /bin/sh, which here is
+    # not bash. The probe failed while the service was perfectly healthy.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8081"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  # The built image behind nginx, not the dev server, so the tests exercise what ships.
+  frontend:
+    build:
+      context: ../../frontend
+    environment:
+      REACT_APP_API_URL: http://localhost:28080/api
+      REACT_APP_KEYCLOAK_URL: http://localhost:28180
+      REACT_APP_KEYCLOAK_REALM: resource-management
+      REACT_APP_KEYCLOAK_CLIENT_ID: resource-management-app
+      REACT_APP_SERVER_LOGIN: prognose
+    # Not 3000: that is usually taken by a dev server or the stack in the repository root,
+    # and a port clash would read as a login failure. The generated realm is told about this
+    # address, so Keycloak will redirect back to it.
+    ports:
+      - "23000:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1/ > /dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  kubeconfig:

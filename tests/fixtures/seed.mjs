@@ -6,7 +6,7 @@
  * nothing new: anything whose name (or booking title on the same resource) already
  * exists is left alone.
  *
- * Usage: node integration-tests/seed.mjs
+ * Usage: node tests/fixtures/seed.mjs
  * Settings: KEYCLOAK_URL (default http://localhost:8180), API_URL (default http://localhost:8080/api),
  * ADMIN_PASSWORD (default password, the one the local realm import sets),
  * SEED_NOW (default now, an ISO instant every other time is measured from)

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "What the provisioning receiver accepts",
+
+  "$comment": [
+    "Transcribed from app/models.py in netgroup-polito/polito-server-provisioning-webhook,",
+    "which is the only place this contract exists. It is a pydantic model, so it is the code",
+    "that really does the accepting and refusing — this file is a copy, and a copy can go",
+    "stale.",
+    "",
+    "Refresh it by reading that model again, and treat any change as a breaking change until",
+    "proven otherwise: the senders fire and forget, so a field that quietly stops being",
+    "accepted shows up as machines that never get provisioned, not as an error anybody sees.",
+    "",
+    "The better fix is for the receiver to publish this itself and for this file to be",
+    "fetched rather than written. It cannot come from FastAPI's /openapi.json today because",
+    "the handler takes the raw request — which is correct, since the signature has to be",
+    "checked over the exact bytes received."
+  ],
+
+  "type": "object",
+
+  "required": [
+    "eventType",
+    "timestamp",
+    "eventId",
+    "webhookId",
+    "eventStart",
+    "eventEnd",
+    "resourceId",
+    "resourceName",
+    "resourceType"
+  ],
+
+  "properties": {
+    "eventType": { "type": "string" },
+    "timestamp": { "type": "string" },
+    "eventId": { "type": ["string", "integer"] },
+    "webhookId": { "type": ["integer", "string"] },
+    "eventStart": { "type": "string" },
+    "eventEnd": { "type": "string" },
+    "resourceId": { "type": "integer" },
+    "resourceName": { "type": "string" },
+    "resourceType": { "type": "string" },
+
+    "userId": { "type": ["string", "null"] },
+    "username": { "type": ["string", "null"] },
+    "email": { "type": ["string", "null"] },
+    "sshKeys": { "type": "array", "items": { "type": "string" } },
+    "imageUrl": { "type": ["string", "null"] },
+    "checksumUrl": { "type": ["string", "null"] },
+    "imageFormat": { "type": ["string", "null"] },
+    "eventTitle": { "type": ["string", "null"] },
+    "eventDescription": { "type": ["string", "null"] },
+    "customParameters": { "type": ["string", "null"] },
+    "resourceSpecs": { "type": ["string", "null"] },
+    "resourceLocation": { "type": ["string", "null"] },
+    "siteId": { "type": ["string", "null"] },
+    "siteName": { "type": ["string", "null"] }
+  }
+}
