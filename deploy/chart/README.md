@@ -1,6 +1,6 @@
 # Prognose Helm Chart
 
-This Helm chart deploys a resource management application consisting of a backend service, frontend service, and an event processor service. It also provides the option to deploy a PostgreSQL database instance alongside the application or connect to an external database (PostgreSQL or Oracle).
+This Helm chart deploys a resource management application consisting of a backend service and a frontend service. It also provides the option to deploy a PostgreSQL database instance alongside the application or connect to an external database (PostgreSQL or Oracle).
 
 ## Chart Structure
 
@@ -14,9 +14,6 @@ The chart includes the following files:
   - **be-ingress.yaml**: Ingress resource for the backend service.
   - **be-secret.yaml**: Secret resource for sensitive information related to the backend service.
   - **be-service.yaml**: Service resource for the backend service.
-  - **event-processor-configmap.yaml**: ConfigMap for the event processor service.
-  - **event-processor-deployment.yaml**: Deployment resource for the event processor service.
-  - **event-processor-secret.yaml**: Secret resource for sensitive information related to the event processor service.
   - **fe-configmap.yaml**: ConfigMap for the frontend service.
   - **fe-deployment.yaml**: Deployment resource for the frontend service.
   - **fe-ingress.yaml**: Ingress resource for the frontend service.
@@ -69,12 +66,7 @@ Key configuration sections in `values.yaml`:
         *   `keycloakClientId`: Keycloak client ID for frontend authentication.
     *   `ingress`: Ingress configuration (host).
     *   `resources`: CPU/Memory resource limits and requests.
-*   **`eventProcessor`**:
-    *   `replicaCount`: Number of event processor pods.
-    *   `image`: Event processor container image repository and tag.
-        *   **Important**: Use the image tag ending in `-postgres` if using PostgreSQL (either internal or external).
-    *   `containerPort`: Port the event processor container listens on.
-    *   `resources`: CPU/Memory resource limits and requests.
+
 *   **`postgresql`**:
     *   `enabled`: Set to `true` to deploy a PostgreSQL instance within the cluster using this chart. Set to `false` to use an external database.
     *   `image`: PostgreSQL container image repository and tag.
@@ -90,7 +82,7 @@ Key configuration sections in `values.yaml`:
 
 **1. Deploying with Internal PostgreSQL:**
 
-Set `postgresql.enabled: true`. Configure `postgresql.auth` with the desired base64 encoded username and password. Ensure the `be.image.tag` and `eventProcessor.image.tag` end with `-postgres`. Do **not** set `be.config.dbUrl`, `be.secrets.dbUser`, or `be.secrets.dbPassword`.
+Set `postgresql.enabled: true`. Configure `postgresql.auth` with the desired base64 encoded username and password. Ensure `be.image.tag` ends with `-postgres`. Do **not** set `be.config.dbUrl`, `be.secrets.dbUser`, or `be.secrets.dbPassword`.
 
 **2. Using an External PostgreSQL Database:**
 
@@ -98,7 +90,7 @@ Set `postgresql.enabled: false`. Provide the external database connection detail
 *   `be.config.dbUrl`: e.g., `jdbc:postgresql://your-external-postgres-host:5432/your-db`
 *   `be.secrets.dbUser`: Base64 encoded username.
 *   `be.secrets.dbPassword`: Base64 encoded password.
-Ensure the `be.image.tag` and `eventProcessor.image.tag` end with `-postgres`.
+Ensure `be.image.tag` ends with `-postgres`.
 
 **3. Using an External Oracle Database:**
 

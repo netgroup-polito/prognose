@@ -161,6 +161,8 @@ services:
       # refused by CORS and the page fills with "Failed to fetch".
       FRONTEND_APP_URL: http://localhost:23000
       LOG_LEVEL: info
+      # A minute would make every provisioning test wait a minute.
+      EVENT_PROCESSOR_RATE: "1000"
     ports:
       - "28080:8080"
 
@@ -180,14 +182,13 @@ services:
     ports:
       - "28080:8080"
 
-  # In production this polls once a minute, which would make every provisioning test wait
-  # that long. The interval is already a configuration property, so the test lowers it.
+  # Only under the java profile. The Go backend does this work itself, so running both would
+  # announce every booking twice.
   #
-  # The published image rather than a build from source. The source is a submodule that the
-  # monorepo restructure removes, and this service starts under both backend profiles, so
-  # building it here would make the suite unrunnable the moment that directory goes. Pinned
-  # by digest because the tag is mutable and this is a reference, not a moving target.
+  # The published image rather than a build from source: the Java source is not in this
+  # repository. Pinned by digest because the tag is mutable and this is a reference.
   event-processor:
+    profiles: ["java"]
     image: docker.io/prognosepolito/reservation-event-processor:0.1.20-postgres@sha256:b965daa66f5007188d71b94c03a81688ca4370c183ae03567399ee505a944966
     depends_on:
       postgres:

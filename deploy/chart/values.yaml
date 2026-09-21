@@ -15,6 +15,10 @@ be:
     keycloakAuthServerUrl: https://keycloak.example.com
     keycloakRealm: prognose
     keycloakClientId: prognose-app
+    # How often the backend looks for bookings that are starting, ending or cancelled, in
+    # milliseconds. It announces them to the configured webhooks, which is the work the
+    # separate event processor used to do.
+    eventProcessorRate: 60000
   secrets:
     # Provide dbUser and dbPassword only if postgresql.enabled is set to false, as the application will not deploy its own PostgreSQL instance.
     # dbUser: <db_username>
@@ -43,32 +47,6 @@ fe:
     keycloakClientId: prognose-fe
   ingress:
     host: prognose.example.com
-  resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
-eventProcessor:
-  # Must stay at 1. The event processor polls for bookings that are due and posts a webhook,
-  # with no lock and no claim on the rows it picks up, so two replicas select the same booking
-  # and both send. A duplicate provisioning instruction installs a machine twice, and a
-  # duplicate teardown destroys one. Claiming rows so that replicas cannot overlap is
-  # planned work; until it lands, this value is not a choice.
-  replicaCount: 1
-  image:
-    repository: docker.io/prognosepolito/reservation-event-processor
-    tag: 0.1.20-postgres
-  containerPort: 8080
-  config:
-    keycloakClientId: prognose-app
-  secrets:
-    keycloakClientSecret: <keycloak_client_secret>
   resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious
   # choice for the user. This also increases chances charts run on environments with little

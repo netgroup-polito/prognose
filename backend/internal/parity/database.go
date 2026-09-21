@@ -33,6 +33,10 @@ var volatileColumns = map[string]bool{
 	"created_at": true,
 	"updated_at": true,
 	"timestamp":  true,
+	// Written when a booking is announced as starting or ending. Which bookings have been
+	// announced is the decision and is compared; when each service's clock said so is not.
+	"start_notified_at": true,
+	"end_notified_at":   true,
 }
 
 // TableDifference is one disagreement between the two databases.

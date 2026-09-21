@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Settings holds everything the service reads from its environment. The names match the
@@ -21,6 +22,11 @@ type Settings struct {
 	KeycloakClientSecret    string
 	AllowedCrossOriginHosts []string
 	LogLevel                string
+
+	// How often bookings are checked for starting, ending or having been cancelled. The
+	// name and the default are the Java event processor's, so anything already setting it
+	// keeps working.
+	AnnounceInterval time.Duration
 }
 
 // Load reads the settings from the environment, reporting every missing required value
@@ -46,6 +52,7 @@ func Load() (Settings, error) {
 	settings.ServerPort = serverPort
 
 	settings.AllowedCrossOriginHosts = allowedCrossOriginHosts()
+	settings.AnnounceInterval = announceInterval()
 
 	if len(missingVariables) > 0 {
 		return Settings{}, fmt.Errorf("missing required environment variables: %s",
@@ -61,6 +68,15 @@ func (settings Settings) DatabaseConnectionString() string {
 	withoutJDBCPrefix := strings.TrimPrefix(settings.DatabaseURL, "jdbc:")
 	return fmt.Sprintf("%s?user=%s&password=%s", withoutJDBCPrefix,
 		settings.DatabaseUser, settings.DatabasePassword)
+}
+
+// announceInterval reads EVENT_PROCESSOR_RATE, in milliseconds, as the Java service did.
+func announceInterval() time.Duration {
+	milliseconds, err := strconv.Atoi(variableOrDefault("EVENT_PROCESSOR_RATE", "60000"))
+	if err != nil || milliseconds <= 0 {
+		return time.Minute
+	}
+	return time.Duration(milliseconds) * time.Millisecond
 }
 
 func allowedCrossOriginHosts() []string {

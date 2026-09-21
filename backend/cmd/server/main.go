@@ -13,6 +13,7 @@ import (
 
 	"github.com/netgroup-polito/prognose/backend/internal/auditlog"
 	"github.com/netgroup-polito/prognose/backend/internal/booking"
+	"github.com/netgroup-polito/prognose/backend/internal/eventprocessor"
 	"github.com/netgroup-polito/prognose/backend/internal/identity"
 	"github.com/netgroup-polito/prognose/backend/internal/isoimage"
 	"github.com/netgroup-polito/prognose/backend/internal/notification"
@@ -107,6 +108,14 @@ func run() error {
 		},
 	})
 
+	// The work the separate Java event processor used to do: announcing bookings that are
+	// starting, ending or cancelled. It shares this process's database pool and directory, so
+	// there is no longer a second service able to migrate the schema underneath this one.
+	announcements, stopAnnouncing := context.WithCancel(context.Background())
+	defer stopAnnouncing()
+	go eventprocessor.NewProcessor(databasePool, directory, logger,
+		settings.AnnounceInterval).Run(announcements)
+
 	server := &http.Server{
 		Addr:              fmt.Sprintf(":%d", settings.ServerPort),
 		Handler:           handler,
@@ -130,6 +139,10 @@ func run() error {
 	case <-shutdownRequested:
 		logger.Info("shutting down, letting requests in flight finish")
 	}
+
+	// Stopped before the server, so a sweep cannot start a delivery the process will not be
+	// around to finish.
+	stopAnnouncing()
 
 	shutdownContext, cancelShutdown := context.WithTimeout(context.Background(), shutdownGracePeriod)
 	defer cancelShutdown()

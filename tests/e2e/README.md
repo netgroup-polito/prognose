@@ -29,9 +29,10 @@ server. Here is the full path from a user clicking "book" to a machine being ins
 ```
 1. Browser              POST /api/events
 2. Backend              writes a row in the events table
-3. Event processor      polls the events table every 60 seconds
-                        finds bookings starting in the next 5 minutes
-4. Event processor      POST to the URL in webhook_configs.url,
+3. Backend              polls the events table every 60 seconds
+   (or event processor,  finds bookings starting in the next 5 minutes
+   under --backend java)
+4. Same service         POST to the URL in webhook_configs.url,
                         signed with X-Webhook-Signature
 5. Provisioning         validates the payload, then calls the Kubernetes API:
    receiver             PATCH baremetalhost/<resourceName>
@@ -67,8 +68,8 @@ the hardware, instead of on the hardware.
 | `kubernetes-setup` | `rancher/k3s` | Runs once and exits. Installs the `BareMetalHost` definition and creates the machine objects, then writes a kubeconfig the other containers use. |
 | `provisioning-receiver` | built from GitHub | The real receiver from `netgroup-polito/polito-server-provisioning-webhook`. Verifies the signature, validates the payload, patches `BareMetalHost` objects. |
 | `reference-receiver` | built from `examples/webhook-receiver/` | A second receiver that stores every payload it accepts so the contract check can read them. |
-| `backend-go` *or* `backend-java` | built / published image | Selected by `--backend`. Both are reachable inside the network as `backend`. |
-| `event-processor` | built from the submodule | Polls the database and sends the provisioning webhooks. Set to poll every 1 second instead of 60. |
+| `backend-go` *or* `backend-java` | built / published image | Selected by `--backend`. Both are reachable inside the network as `backend`. The Go one also announces due bookings, which is why the separate event processor only runs alongside the Java one. |
+| `event-processor` | published image, **java profile only** | The Java service that polls for due bookings and sends the provisioning webhooks. Under the `go` profile the backend does this itself, so running both would announce everything twice. |
 | `frontend` | built from `frontend/` | The production build behind nginx, not the dev server. |
 
 Ports on your machine are deliberately unusual so this can run at the same time as the stack

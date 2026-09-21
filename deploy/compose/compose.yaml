@@ -72,31 +72,11 @@ services:
       # refused by CORS before it is sent.
       FRONTEND_APP_URL: http://localhost:3000
       LOG_LEVEL: debug
+      # How often the backend looks for bookings that are starting, ending or cancelled.
+      # A minute, as in production; lower it if you are waiting on a provisioning event.
+      EVENT_PROCESSOR_RATE: "60000"
     ports:
       - "8080:8080"
-
-  # Still a separate Java service. Folding it into the backend is the next piece of work; until
-  # then this is the published image, so no Java toolchain is needed to run the stack.
-  event-processor:
-    image: docker.io/prognosepolito/reservation-event-processor:0.1.20-postgres@sha256:b965daa66f5007188d71b94c03a81688ca4370c183ae03567399ee505a944966
-    depends_on:
-      postgres:
-        condition: service_healthy
-      keycloak:
-        condition: service_healthy
-    environment:
-      SERVER_PORT: "8081"
-      # Only the "pro" profile reads DB_URL; without it the service quietly falls back to a
-      # localhost default and reaches no database at all.
-      SPRING_PROFILES_ACTIVE: pro,postgres
-      EVENT_PROCESSOR_RATE: "60000"
-      DB_URL: jdbc:postgresql://postgres:5432/prognosedb
-      DB_USER: prognose_user
-      DB_PASSWORD: prognose
-      KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8180
-      KEYCLOAK_REALM: resource-management
-      KEYCLOAK_CLIENT_ID: reservation-event-processor
-      KEYCLOAK_CLIENT_SECRET: jNEhUZ4uYRUGCRUtbZ5OPPq7XVGyy3tQ
 
   # Vite with the source mounted, so a change to the frontend reloads without a rebuild. The
   # named volume keeps the container's node_modules separate from the host's, because some

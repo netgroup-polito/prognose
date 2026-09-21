@@ -112,6 +112,28 @@ services:
     ports:
       - "18080:8080"
 
+  # The Java service that announces due bookings. The Go backend does that work itself, so
+  # without this only one side would be announcing and the events table would disagree about
+  # which bookings had been announced.
+  event-processor-java:
+    image: docker.io/prognosepolito/reservation-event-processor:0.1.20-postgres@sha256:b965daa66f5007188d71b94c03a81688ca4370c183ae03567399ee505a944966
+    depends_on:
+      postgres-java:
+        condition: service_healthy
+      keycloak-java:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: "8081"
+      SPRING_PROFILES_ACTIVE: pro,postgres
+      EVENT_PROCESSOR_RATE: "1000"
+      DB_URL: jdbc:postgresql://postgres-java:5432/prognosedb
+      DB_USER: prognose_user
+      DB_PASSWORD: parity
+      KEYCLOAK_AUTH_SERVER_URL: http://keycloak-java:8180
+      KEYCLOAK_REALM: resource-management
+      KEYCLOAK_CLIENT_ID: reservation-event-processor
+      KEYCLOAK_CLIENT_SECRET: jNEhUZ4uYRUGCRUtbZ5OPPq7XVGyy3tQ
+
   backend-go:
     build:
       context: ..
@@ -135,5 +157,7 @@ services:
       KEYCLOAK_CLIENT_SECRET: SAoFYQ94ek3EfyPWMkdMglo6Ga1yxQSb
       FRONTEND_APP_URL: http://localhost:3000
       LOG_LEVEL: info
+      # Matching the Java event processor above, so both sides announce on the same schedule.
+      EVENT_PROCESSOR_RATE: "1000"
     ports:
       - "18081:8080"

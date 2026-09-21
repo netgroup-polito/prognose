@@ -19,3 +19,6 @@ data:
   
   # CORS Configuration
   FRONTEND_APP_URL: "https://{{ .Values.fe.ingress.host }}/"
+
+  # How often bookings are checked for starting, ending or having been cancelled
+  EVENT_PROCESSOR_RATE: {{ .Values.be.config.eventProcessorRate | quote }}
