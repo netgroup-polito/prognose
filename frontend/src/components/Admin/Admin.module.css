@@ -1,0 +1,98 @@
+.page {
+  padding: var(--mantine-spacing-lg);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+  margin-bottom: var(--mantine-spacing-lg);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mantine-spacing-sm);
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+.grow {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.clickableRow {
+  cursor: pointer;
+}
+
+.colorSwatch {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--mantine-color-default-border);
+}
+
+.addressCell {
+  width: 55%;
+}
+
+.noWrapCell {
+  white-space: nowrap;
+}
+
+.detailsCell {
+  min-width: 22rem;
+}
+
+.monospace {
+  font-family: var(--mantine-font-family-monospace);
+  overflow-wrap: anywhere;
+}
+
+.preformatted {
+  margin: 0;
+  padding: var(--mantine-spacing-sm);
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  border-radius: var(--mantine-radius-sm);
+  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+@media (max-width: $mantine-breakpoint-sm) {
+  .page {
+    padding: var(--mantine-spacing-md);
+  }
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+}
+
+.typeName {
+  padding: 6px var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-sm);
+  font-weight: 600;
+}
+
+@media (max-width: $mantine-breakpoint-lg) {
+  .cardGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: $mantine-breakpoint-md) {
+  .cardGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,17 @@
+.toastStack {
+  position: fixed;
+  left: 50%;
+  bottom: var(--mantine-spacing-lg);
+  width: min(640px, calc(100vw - 2 * var(--mantine-spacing-md)));
+  transform: translateX(-50%);
+  z-index: var(--mantine-z-index-max);
+}
+
+.toast {
+  position: fixed;
+  right: var(--mantine-spacing-lg);
+  bottom: var(--mantine-spacing-lg);
+  width: 420px;
+  max-width: calc(100vw - 2 * var(--mantine-spacing-lg));
+  z-index: var(--mantine-z-index-max);
+}

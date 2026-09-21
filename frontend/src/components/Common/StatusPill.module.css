@@ -1,0 +1,13 @@
+.pill {
+  flex-shrink: 0;
+  padding-block: 3px;
+  letter-spacing: 0;
+}
+
+.dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--pill-dot-color);
+}

@@ -1,0 +1,39 @@
+.page {
+  padding: var(--mantine-spacing-lg);
+}
+
+.listRow {
+  padding-block: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.listRow:last-child {
+  border-bottom: 0;
+}
+
+.chartRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-lg);
+  margin-bottom: var(--mantine-spacing-lg);
+}
+
+.evenRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-lg);
+  margin-bottom: var(--mantine-spacing-lg);
+}
+
+@media (max-width: $mantine-breakpoint-md) {
+  .chartRow,
+  .evenRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: $mantine-breakpoint-sm) {
+  .page {
+    padding: var(--mantine-spacing-md);
+  }
+}

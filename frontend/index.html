@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="/favicon.svg" />
+    <script src="/config/env-config.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="Cloud Resource Access Control" />
+    <link rel="apple-touch-icon" href="/logo192.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <title>Cloud Resource Access Control</title>
+    <style>
+      html[data-mantine-color-scheme='dark'] body { background-color: #1e1e1e; }
+    </style>
+    <script>
+      try {
+        var storedColorScheme = window.localStorage.getItem('themeMode');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var colorScheme = storedColorScheme === 'light' || storedColorScheme === 'dark' ? storedColorScheme : prefersDark ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-mantine-color-scheme', colorScheme);
+      } catch (error) {}
+    </script>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/index.jsx"></script>
+  </body>
+</html>

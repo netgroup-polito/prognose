@@ -1,0 +1,197 @@
+.page {
+  padding: var(--mantine-spacing-lg);
+}
+
+.identifier {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.shrinkable {
+  flex: 1;
+  min-width: 0;
+}
+
+.fixedSize {
+  flex-shrink: 0;
+}
+
+.wrapAnywhere {
+  overflow-wrap: anywhere;
+}
+
+.missingValue {
+  color: var(--mantine-color-disabled-color);
+}
+
+.specItems {
+  display: grid;
+  row-gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.specItem {
+  padding-left: 1em;
+  text-indent: -1em;
+}
+
+.specLadder {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 6px;
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.specLadder dt {
+  color: var(--mantine-color-dimmed);
+}
+
+.specLadder dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.plainList {
+  display: grid;
+  row-gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachedDevice {
+  width: calc(100% + 2 * var(--mantine-spacing-xs));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--mantine-spacing-md);
+  margin-inline: calc(-1 * var(--mantine-spacing-xs));
+  padding: 4px var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.attachedDevice:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.card:hover {
+  border-color: var(--mantine-primary-color-filled);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  padding: var(--mantine-spacing-md);
+}
+
+.cardDevices {
+  margin-top: auto;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-top: 1px solid var(--mantine-color-default-border);
+  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+  padding-bottom: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.cardTitleButton {
+  max-width: 100%;
+  border-radius: var(--mantine-radius-xs);
+}
+
+.cardAddress {
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.5;
+  color: var(--mantine-color-dimmed);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+.toolbarSearch {
+  flex-grow: 1;
+}
+
+.toolbarControls {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--mantine-spacing-md);
+}
+
+.groupSection {
+  margin-bottom: var(--mantine-spacing-xl);
+}
+
+.tableRow {
+  cursor: pointer;
+}
+
+.tableRow td {
+  vertical-align: top;
+}
+
+.noWrap {
+  white-space: nowrap;
+}
+
+.sortButton {
+  display: inline-flex;
+  font-size: var(--mantine-font-size-sm);
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: $mantine-breakpoint-lg) {
+  .cardGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: $mantine-breakpoint-md) {
+  .cardGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: $mantine-breakpoint-sm) {
+  .page {
+    padding: var(--mantine-spacing-md);
+  }
+}

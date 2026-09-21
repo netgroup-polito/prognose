@@ -1,0 +1,68 @@
+.container {
+  min-height: 500px;
+  overflow: auto;
+}
+
+.header {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.adminHelp {
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.topLevelDropZone {
+  padding: var(--mantine-spacing-md);
+  text-align: center;
+  border: 2px dashed var(--mantine-primary-color-light-color);
+  border-radius: var(--mantine-radius-sm);
+  background-color: var(--mantine-primary-color-light);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: 6px var(--mantine-spacing-sm) 6px calc(var(--mantine-spacing-md) + var(--hierarchy-depth) * 24px);
+  border-left: 4px solid var(--resource-type-color);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.item:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.draggable {
+  cursor: grab;
+}
+
+.dragging {
+  opacity: 0.5;
+}
+
+.dropTarget {
+  background-color: var(--mantine-primary-color-light);
+  outline: 1px dashed var(--mantine-primary-color-filled);
+  outline-offset: -1px;
+}
+
+.grip {
+  flex-shrink: 0;
+  color: var(--mantine-color-dimmed);
+}
+
+.itemBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.itemText {
+  flex: 1;
+  min-width: 0;
+}

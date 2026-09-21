@@ -1,0 +1,43 @@
+.list {
+  padding: var(--mantine-spacing-lg);
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--mantine-spacing-md);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  height: 100%;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+
+.card:hover {
+  border-color: var(--mantine-primary-color-filled);
+}
+
+.cardFooter {
+  margin-top: auto;
+}
+
+.userRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.userRow:last-child {
+  border-bottom: 0;
+}
+
+.userRowText {
+  flex: 1;
+  min-width: 0;
+}
