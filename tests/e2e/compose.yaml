@@ -22,11 +22,9 @@ services:
       POSTGRES_DB: prognosedb
       POSTGRES_USER: prognose_user
       POSTGRES_PASSWORD: integration
-    # Postgres runs this before it accepts a connection. Java would build its own tables on
-    # first start and the Go service would not — it validates the schema rather than writing
-    # to it — so applying the schema up front is what lets both profiles use the same stack.
-    volumes:
-      - ../fixtures/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    # No schema is loaded here. Under --backend go the backend applies backend/migrations on
+    # first start; under --backend java Hibernate still builds its own tables. Each profile
+    # therefore creates the schema the way its deployment really would.
     ports:
       - "25432:5432"
     healthcheck:

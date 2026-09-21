@@ -27,6 +27,11 @@ type Settings struct {
 	// name and the default are the Java event processor's, so anything already setting it
 	// keeps working.
 	AnnounceInterval time.Duration
+
+	// Whether the service brings the database schema up to date when it starts. On by
+	// default, because a deployment that cannot create its own tables cannot start at all.
+	// Turn it off where migrations are applied out of band, by a job or by hand.
+	RunMigrations bool
 }
 
 // Load reads the settings from the environment, reporting every missing required value
@@ -53,6 +58,7 @@ func Load() (Settings, error) {
 
 	settings.AllowedCrossOriginHosts = allowedCrossOriginHosts()
 	settings.AnnounceInterval = announceInterval()
+	settings.RunMigrations = variableOrDefault("RUN_MIGRATIONS", "true") != "false"
 
 	if len(missingVariables) > 0 {
 		return Settings{}, fmt.Errorf("missing required environment variables: %s",

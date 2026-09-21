@@ -2,5 +2,7 @@
 # parity harness — a 2600-line Keycloak realm, seventeen scenario files and its fixtures —
 # none of which the server binary needs.
 parity/
-migrations/
+
+# Not migrations/: its SQL is compiled into the binary with go:embed, so excluding it breaks
+# the build rather than slimming it. Only its README is skipped, by the rule below.
 *.md

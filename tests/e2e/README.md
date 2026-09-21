@@ -62,7 +62,7 @@ the hardware, instead of on the hardware.
 
 | Container | Image | What it is |
 |---|---|---|
-| `postgres` | `postgres:15-alpine` | The database. Applies `fixtures/schema.sql` on first start. |
+| `postgres` | `postgres:15-alpine` | The database, started empty. Under `--backend go` the backend applies `backend/migrations`; under `--backend java` Hibernate builds its own tables. |
 | `keycloak` | `keycloak:24.0.1` | Authentication. Imports `keycloak/import/realm.generated.json`. |
 | `kubernetes` | `rancher/k3s` | A Kubernetes control plane, started with `--disable-agent`. No nodes, no workloads — it only stores objects. |
 | `kubernetes-setup` | `rancher/k3s` | Runs once and exits. Installs the `BareMetalHost` definition and creates the machine objects, then writes a kubeconfig the other containers use. |
@@ -199,7 +199,10 @@ Derived from the parity realm rather than copied, because that file pins the use
 group IDs that seeded resources and bookings refer to. A separate copy that drifted would
 produce a stack where the data points at users who do not exist.
 
-**`fixtures/schema.sql`** — the database schema.
+**Nothing loads a schema any more.** It used to: `fixtures/schema.sql` was a `pg_dump` taken
+from a database Java had built, mounted into Postgres, because nothing could create the tables.
+The backend now carries its own migrations in `backend/migrations` and applies them at startup,
+so the stack exercises the path a real deployment takes.
 
 Produced with `pg_dump --schema-only` against a database the Java backend had just started
 against. Java's Hibernate creates its own tables on first run (`ddl-auto: update`). The Go
@@ -396,7 +399,6 @@ seed.mjs                       creates the test data through the REST API
 package.json                   Playwright
 playwright.config.mjs          the three test groups
 
-fixtures/schema.sql            database schema, dumped from a Java-created database
 fixtures/webhooks.sql          the two webhook_configs rows
 
 keycloak/build-realm.mjs       adds this stack's redirect address to the parity realm

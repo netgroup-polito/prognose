@@ -1,0 +1,181 @@
+package postgres
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"os"
+	"testing"
+)
+
+// These run against a real Postgres, because the thing worth proving cannot be proved against
+// a fake: that pointing this at a database which already holds the schema leaves every table
+// and every row exactly where it was.
+//
+//	docker run --rm -d -p 55432:5432 -e POSTGRES_PASSWORD=test --name migrate-test postgres:15-alpine
+//	TEST_DATABASE_URL=postgres://postgres:test@localhost:55432/postgres go test ./internal/platform/postgres/ -run Database
+//
+// Skipped when TEST_DATABASE_URL is unset, so an ordinary `go test ./...` does not need Docker.
+
+func connectForTest(t *testing.T) (Pool, context.Context) {
+	t.Helper()
+
+	address := os.Getenv("TEST_DATABASE_URL")
+	if address == "" {
+		t.Skip("set TEST_DATABASE_URL to run the migration tests against a real database")
+	}
+
+	testContext := context.Background()
+	pool, err := Connect(testContext, address)
+	if err != nil {
+		t.Fatalf("could not connect: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	// Each test starts from nothing, in its own schema-shaped world.
+	if _, err := pool.Exec(testContext, `DROP SCHEMA public CASCADE; CREATE SCHEMA public`); err != nil {
+		t.Fatalf("could not reset the test database: %v", err)
+	}
+
+	return pool, testContext
+}
+
+func quietLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+func TestDatabaseFreshGetsTheWholeSchema(t *testing.T) {
+	pool, testContext := connectForTest(t)
+
+	applied, err := Migrate(testContext, pool, os.DirFS("../../../migrations"), quietLogger())
+	if err != nil {
+		t.Fatalf("migrating a fresh database failed: %v", err)
+	}
+	if applied != 1 {
+		t.Errorf("applied %d migrations, want 1", applied)
+	}
+
+	present, err := tablesPresent(testContext, pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range expectedTableNames() {
+		if !present[table] {
+			t.Errorf("%q was not created", table)
+		}
+	}
+
+	// Not "does it start", but "is it the same schema". AssertExpectedSchema only refuses on
+	// a missing column; a column of the wrong type or width is a warning it tolerates. So
+	// asserting on the error would have let this pass while a fresh deployment quietly got
+	// naive timestamps where production has timezone-aware ones, and half-width columns that
+	// truncate — which is exactly what the first version of this migration did.
+	actual, err := DescribeSchema(testContext, pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	differences := CompareSchema(ExpectedSchema(), actual)
+	for _, difference := range differences {
+		t.Errorf("a fresh database differs from production at %s: expected %s, got %s",
+			difference.Column, difference.Expectation, difference.Reality)
+	}
+	if len(differences) > 0 {
+		t.Fatalf("%d column(s) differ; a new deployment would not match the existing ones",
+			len(differences))
+	}
+}
+
+func TestDatabaseThatPredatesMigrationsIsLeftAlone(t *testing.T) {
+	pool, testContext := connectForTest(t)
+
+	// Stand in for a database the Java services built: the schema is there, and nothing has
+	// ever been recorded about migrations because nothing was keeping records.
+	statements, err := os.ReadFile("../../../migrations/0001_initial.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(testContext, string(statements)); err != nil {
+		t.Fatalf("could not set up a pre-existing schema: %v", err)
+	}
+
+	// Something irreplaceable in it.
+	if _, err := pool.Exec(testContext, `
+		INSERT INTO resource_types (id, name, site_id) VALUES (1, 'Server', 'a-site');
+		INSERT INTO resources (id, name, status, type_id, site_id)
+		VALUES (1, 'srv-gpu-01', 'ACTIVE', 1, 'a-site')`); err != nil {
+		t.Fatalf("could not insert the data that must survive: %v", err)
+	}
+
+	applied, err := Migrate(testContext, pool, os.DirFS("../../../migrations"), quietLogger())
+	if err != nil {
+		t.Fatalf("migrating a database that already had the schema failed: %v", err)
+	}
+	if applied != 0 {
+		t.Errorf("applied %d migrations over a live schema, want 0", applied)
+	}
+
+	// The row is still there. If the first migration had been run over the top, the CREATE
+	// TABLE would have failed; if anything had dropped and recreated, this would be gone.
+	var name string
+	if err := pool.QueryRow(testContext,
+		`SELECT name FROM resources WHERE id = 1`).Scan(&name); err != nil {
+		t.Fatalf("the data did not survive: %v", err)
+	}
+	if name != "srv-gpu-01" {
+		t.Errorf("resource 1 is now %q, want srv-gpu-01", name)
+	}
+
+	// Recorded as applied, so the next start does not reconsider.
+	var recorded int
+	if err := pool.QueryRow(testContext,
+		`SELECT count(*) FROM schema_migrations WHERE number = 1`).Scan(&recorded); err != nil {
+		t.Fatal(err)
+	}
+	if recorded != 1 {
+		t.Errorf("the first migration was not recorded as applied")
+	}
+}
+
+func TestDatabaseWithSomeTablesIsRefused(t *testing.T) {
+	pool, testContext := connectForTest(t)
+
+	// Half a schema. Every rule that guesses what to do here is destructive in some case, so
+	// the only safe answer is to stop.
+	if _, err := pool.Exec(testContext, `
+		CREATE TABLE resources (id bigint PRIMARY KEY);
+		CREATE TABLE events (id bigint PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
+
+	applied, err := Migrate(testContext, pool, os.DirFS("../../../migrations"), quietLogger())
+	if err == nil {
+		t.Fatal("a half-built database was accepted; want a refusal")
+	}
+	if applied != 0 {
+		t.Errorf("applied %d migrations to a half-built database, want 0", applied)
+	}
+
+	// And it really did leave it alone.
+	present, err := tablesPresent(testContext, pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if present["audit_logs"] {
+		t.Error("tables were created despite the refusal")
+	}
+}
+
+func TestDatabaseMigratingTwiceChangesNothingTheSecondTime(t *testing.T) {
+	pool, testContext := connectForTest(t)
+
+	if _, err := Migrate(testContext, pool, os.DirFS("../../../migrations"), quietLogger()); err != nil {
+		t.Fatal(err)
+	}
+	applied, err := Migrate(testContext, pool, os.DirFS("../../../migrations"), quietLogger())
+	if err != nil {
+		t.Fatalf("running migrations a second time failed: %v", err)
+	}
+	if applied != 0 {
+		t.Errorf("applied %d migrations on the second run, want 0", applied)
+	}
+}

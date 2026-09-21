@@ -1,43 +1,25 @@
--- The database schema, as Hibernate creates it.
+-- The schema this service reads, as it exists in production.
 --
--- Dumped with pg_dump --schema-only from a database the Java backend had just built for
--- itself: application-pro.yml sets ddl-auto: update, so Java makes its own tables on first
--- start and always has. Nothing in this repository has ever written a migration.
+-- Both Java services ran Hibernate with ddl-auto: update, so until now the schema was a
+-- by-product of the entity classes and no CREATE TABLE was ever written down. This file is
+-- the first time it has been.
 --
--- The Go service does not do that. It reads information_schema and refuses to start if a
--- column is missing, which is the right instinct against a schema two services share — but
--- it means an empty database is a database the Go service cannot bootstrap. So the stack
--- applies this file before anything connects, and both backends find what they expect.
+-- It started as pg_dump --schema-only of a database the current Java backend built for
+-- itself, and then thirty column definitions were corrected, because a freshly built schema
+-- and production's are not the same thing. Production was created years ago by an older
+-- Hibernate and has only ever been added to: it has timestamp with time zone where a fresh
+-- build gives timestamp without, and character varying(255) where a fresh build gives the
+-- narrower widths the current annotations ask for. Shipping the fresh shape would have given
+-- new installations naive timestamps and columns that silently truncate.
 --
--- Refresh it the way it was made:
---   pg_dump -U prognose_user -d prognosedb --schema-only --no-owner --no-privileges
--- against a database a current Java backend has started against, and read the diff. A
--- change here means the shared schema moved, which is the one thing the event processor
--- can still do under a running Go service.
-
+-- What is correct is therefore internal/platform/postgres/expected-schema.txt, which was
+-- measured from production. TestDatabaseFreshGetsTheWholeSchema applies this file to an empty
+-- database and fails if a single column disagrees with it.
 --
--- PostgreSQL database dump
+-- Do not tidy the shape further. Every running deployment has to match what is written here;
+-- improvements belong in later migrations, where existing databases will get them too.
 --
-
-\restrict QdmMmUW1J0BG0wBcX5A6UuLtcXu5db4albNhMxqDz8xsbTnvRQyQ3fAdAWxlK56
-
--- Dumped from database version 15.19
--- Dumped by pg_dump version 15.19
-
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET client_encoding = 'UTF8';
-SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', '', false);
-SET check_function_bodies = false;
-SET xmloption = content;
-SET client_min_messages = warning;
-SET row_security = off;
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
+-- Nothing here drops or alters anything. It only creates.
 
 --
 -- Name: audit_logs; Type: TABLE; Schema: public; Owner: -
@@ -85,21 +67,21 @@ ALTER SEQUENCE public.audit_logs_id_seq OWNED BY public.audit_logs.id;
 
 CREATE TABLE public.events (
     id bigint NOT NULL,
-    created_at timestamp(6) without time zone,
-    updated_at timestamp(6) without time zone,
-    checksum_type character varying(20),
-    checksum_url text,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    checksum_type character varying(255),
+    checksum_url character varying(255),
     custom_parameters text,
     deleted boolean NOT NULL,
-    description character varying(500),
-    end_time timestamp(6) without time zone NOT NULL,
-    end_notified_at timestamp(6) without time zone,
-    image_url text,
+    description character varying(255),
+    end_time timestamp with time zone,
+    end_notified_at timestamp with time zone,
+    image_url character varying(255),
     keycloak_id character varying(255),
     operating_system character varying(255),
-    start_time timestamp(6) without time zone NOT NULL,
-    start_notified_at timestamp(6) without time zone,
-    title character varying(100),
+    start_time timestamp with time zone,
+    start_notified_at timestamp with time zone,
+    title character varying(255),
     resource_id bigint NOT NULL
 );
 
@@ -163,8 +145,8 @@ ALTER SEQUENCE public.iso_images_id_seq OWNED BY public.iso_images.id;
 
 CREATE TABLE public.notifications (
     id bigint NOT NULL,
-    created_at timestamp(6) without time zone,
-    updated_at timestamp(6) without time zone,
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone,
     keycloak_id character varying(255),
     message character varying(500),
     read boolean NOT NULL,
@@ -198,11 +180,11 @@ ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
 
 CREATE TABLE public.resource_types (
     id bigint NOT NULL,
-    created_at timestamp(6) without time zone,
-    updated_at timestamp(6) without time zone,
-    color character varying(7),
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    color character varying(255),
     custom_parameters text,
-    name character varying(50),
+    name character varying(255),
     site_id character varying(255)
 );
 
@@ -232,10 +214,10 @@ ALTER SEQUENCE public.resource_types_id_seq OWNED BY public.resource_types.id;
 
 CREATE TABLE public.resources (
     id bigint NOT NULL,
-    created_at timestamp(6) without time zone,
-    updated_at timestamp(6) without time zone,
-    location character varying(100),
-    name character varying(100),
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    location character varying(255),
+    name character varying(255),
     site_id character varying(255),
     specs character varying(255),
     status character varying(255),
@@ -270,11 +252,11 @@ ALTER SEQUENCE public.resources_id_seq OWNED BY public.resources.id;
 
 CREATE TABLE public.ssh_keys (
     id bigint NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp without time zone NOT NULL,
     created_by character varying(255) NOT NULL,
     label character varying(255),
     ssh_key character varying(4000) NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL,
     updated_by character varying(255) NOT NULL,
     user_id character varying(255) NOT NULL
 );
@@ -300,7 +282,7 @@ CREATE TABLE public.user_iso_favorites (
     id bigint NOT NULL,
     alias character varying(255),
     checksum_url text NOT NULL,
-    created_at timestamp(6) without time zone,
+    created_at timestamp without time zone,
     image_url text NOT NULL,
     user_id character varying(255) NOT NULL
 );
@@ -331,13 +313,13 @@ ALTER SEQUENCE public.user_iso_favorites_id_seq OWNED BY public.user_iso_favorit
 
 CREATE TABLE public.webhook_configs (
     id bigint NOT NULL,
-    created_at timestamp(6) without time zone,
-    updated_at timestamp(6) without time zone,
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone,
     enabled boolean NOT NULL,
     event_type character varying(255),
     include_sub_resources boolean NOT NULL,
     max_retries integer NOT NULL,
-    name character varying(100),
+    name character varying(255),
     retry_delay_seconds integer NOT NULL,
     secret character varying(255),
     site_id character varying(255),
@@ -373,10 +355,10 @@ ALTER SEQUENCE public.webhook_configs_id_seq OWNED BY public.webhook_configs.id;
 
 CREATE TABLE public.webhook_logs (
     id bigint NOT NULL,
-    created_at timestamp(6) without time zone,
-    updated_at timestamp(6) without time zone,
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone,
     event_type character varying(255),
-    next_retry_at timestamp(6) without time zone,
+    next_retry_at timestamp without time zone,
     payload text,
     response text,
     retry_count integer NOT NULL,
@@ -612,11 +594,3 @@ ALTER TABLE ONLY public.events
 
 ALTER TABLE ONLY public.resources
     ADD CONSTRAINT fkogxcdp1pf7qdnxx6qlepfhrc8 FOREIGN KEY (type_id) REFERENCES public.resource_types(id);
-
-
---
--- PostgreSQL database dump complete
---
-
-\unrestrict QdmMmUW1J0BG0wBcX5A6UuLtcXu5db4albNhMxqDz8xsbTnvRQyQ3fAdAWxlK56
-

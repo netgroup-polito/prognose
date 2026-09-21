@@ -26,6 +26,7 @@ import (
 	"github.com/netgroup-polito/prognose/backend/internal/resource"
 	"github.com/netgroup-polito/prognose/backend/internal/resourcetype"
 	"github.com/netgroup-polito/prognose/backend/internal/webhook"
+	"github.com/netgroup-polito/prognose/backend/migrations"
 )
 
 const (
@@ -57,6 +58,20 @@ func run() error {
 		return err
 	}
 	defer databasePool.Close()
+
+	// Before the check below, because on a fresh database there is nothing to check yet.
+	// Safe to run against a database that already has the schema: it recognises that case and
+	// records the first migration as applied rather than running it. See postgres.Migrate.
+	if settings.RunMigrations {
+		applied, err := postgres.Migrate(startupContext, databasePool, migrations.Files, logger)
+		if err != nil {
+			return err
+		}
+		if applied > 0 {
+			logger.Info("the database schema was brought up to date",
+				slog.Int("db.migration.applied", applied))
+		}
+	}
 
 	if err := postgres.AssertExpectedSchema(startupContext, databasePool, logger); err != nil {
 		return err

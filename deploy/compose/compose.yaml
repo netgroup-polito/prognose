@@ -18,11 +18,9 @@ services:
       POSTGRES_DB: prognosedb
       POSTGRES_USER: prognose_user
       POSTGRES_PASSWORD: prognose
-    # Applied before the first connection. Nothing in this project writes migrations yet, and
-    # the backend validates the schema rather than creating it, so an empty database is one it
-    # refuses to start against. See backend/migrations/README.md.
+    # No schema is loaded here. The backend creates its own from backend/migrations on first
+    # start, which is how a real deployment gets one, so this stack exercises that path.
     volumes:
-      - ../../tests/fixtures/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - postgres-data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
