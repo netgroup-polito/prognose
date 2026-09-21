@@ -1,0 +1,136 @@
+- name: list bookings as a global administrator
+  operation: GET /events
+  identity: admin
+
+- name: list bookings as a plain user
+  operation: GET /events
+  identity: jsmith
+
+- name: list the bookings of one site
+  operation: GET /events
+  identity: admin
+  query:
+    siteId: "{{ site 'polito' }}"
+
+- name: list the bookings of a site the caller does not belong to
+  operation: GET /events
+  identity: jsmith
+  query:
+    siteId: "00000000-0000-0000-0000-000000000000"
+
+- name: list the bookings of one resource
+  operation: GET /events
+  identity: admin
+  query:
+    resourceId: "1"
+
+- name: list the bookings of a resource that does not exist
+  operation: GET /events
+  identity: admin
+  query:
+    resourceId: "99999"
+
+- name: list the bookings of a resource identifier that is not a number
+  operation: GET /events
+  identity: admin
+  query:
+    resourceId: abc
+
+- name: list the bookings that start inside a period
+  operation: GET /events
+  identity: admin
+  query:
+    startDate: "2026-09-01T00:00:00.000Z"
+    endDate: "2026-10-01T00:00:00.000Z"
+
+- name: list the bookings that start inside a period, as a plain user
+  operation: GET /events
+  identity: jsmith
+  query:
+    startDate: "2026-09-01T00:00:00.000Z"
+    endDate: "2026-10-01T00:00:00.000Z"
+
+- name: list bookings for a period that is not a readable date
+  operation: GET /events
+  identity: admin
+  query:
+    startDate: bogus
+    endDate: bogus
+
+- name: list my own bookings
+  operation: GET /events/my-events
+  identity: jsmith
+
+- name: list my own bookings as a global administrator
+  operation: GET /events/my-events
+  identity: admin
+
+- name: read one booking
+  operation: GET /events/{id}
+  identity: admin
+  path:
+    id: "1"
+
+- name: read a booking that does not exist
+  operation: GET /events/{id}
+  identity: admin
+  path:
+    id: "99999"
+
+- name: read a booking whose identifier is not a number
+  operation: GET /events/{id}
+  identity: admin
+  path:
+    id: "abc"
+
+- name: check conflicts on a busy period
+  operation: GET /events/check-conflicts
+  identity: admin
+  query:
+    resourceId: "1"
+    start: "2026-09-20T09:00:00.000Z"
+    end: "2026-09-20T10:00:00.000Z"
+
+- name: check conflicts on a free period
+  operation: GET /events/check-conflicts
+  identity: admin
+  query:
+    resourceId: "6"
+    start: "2027-01-05T09:00:00.000Z"
+    end: "2027-01-05T10:00:00.000Z"
+
+- name: check conflicts for a resource that does not exist
+  operation: GET /events/check-conflicts
+  identity: admin
+  query:
+    resourceId: "99999"
+    start: "2027-01-05T09:00:00.000Z"
+    end: "2027-01-05T10:00:00.000Z"
+
+- name: check conflicts without the resource parameter
+  operation: GET /events/check-conflicts
+  identity: admin
+
+- name: check availability of a resource that can be booked
+  operation: GET /events/check-resource-availability
+  identity: admin
+  query:
+    resourceId: "1"
+
+- name: check availability of a resource in maintenance
+  operation: GET /events/check-resource-availability
+  identity: admin
+  query:
+    resourceId: "12"
+
+- name: check availability of a resource that does not exist
+  operation: GET /events/check-resource-availability
+  identity: admin
+  query:
+    resourceId: "99999"
+
+- name: check availability as a user outside the site
+  operation: GET /events/check-resource-availability
+  identity: jsmith
+  query:
+    resourceId: "49"

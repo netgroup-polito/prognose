@@ -1,0 +1,139 @@
+# Two complete stacks that differ only in which service answers: each has its own database
+# and its own Keycloak, so that a write on one side cannot be seen from the other.
+#
+# The two Keycloaks are separate because the API changes people and sites, and one shared
+# realm would let the first service's writes decide what the second one sees. They start
+# from parity/keycloak/realm.json, which pins every identifier the database refers to — the
+# group ids that resources and resource types carry, and the user ids that bookings,
+# notifications and SSH keys carry — so that a database copied from one side still makes
+# sense on the other.
+#
+#   docker compose -f parity/compose.yaml up -d --build
+#   ./parity/seed-both.sh
+#   go run ./cmd/parity compare -java http://localhost:18080/api -go http://localhost:18081/api \
+#       -keycloak http://localhost:18180 -go-keycloak http://localhost:18181 \
+#       -logins admin:password,gverdi:password,jsmith:password
+
+name: prognose-parity
+
+services:
+  keycloak-java:
+    image: quay.io/keycloak/keycloak:24.0.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT: "8180"
+    volumes:
+      - ../../tests/fixtures/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "18180:8180"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8180 && echo ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  keycloak-go:
+    image: quay.io/keycloak/keycloak:24.0.1
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT: "8180"
+    volumes:
+      - ../../tests/fixtures/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "18181:8180"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8180 && echo ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  webhook-receiver:
+    image: nginx:alpine
+    volumes:
+      - ./receiver/default.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1/ > /dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  postgres-java:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: prognosedb
+      POSTGRES_USER: prognose_user
+      POSTGRES_PASSWORD: parity
+    ports:
+      - "15433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prognose_user -d prognosedb"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  postgres-go:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: prognosedb
+      POSTGRES_USER: prognose_user
+      POSTGRES_PASSWORD: parity
+    ports:
+      - "15434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prognose_user -d prognosedb"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  backend-java:
+    image: docker.io/prognosepolito/prognose-backend:1.9.10-postgres
+    depends_on:
+      postgres-java:
+        condition: service_healthy
+      keycloak-java:
+        condition: service_healthy
+      webhook-receiver:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: "8080"
+      SPRING_PROFILES_ACTIVE: pro,postgres
+      DB_URL: jdbc:postgresql://postgres-java:5432/prognosedb
+      DB_USER: prognose_user
+      DB_PASSWORD: parity
+      KEYCLOAK_AUTH_SERVER_URL: http://keycloak-java:8180
+      KEYCLOAK_REALM: resource-management
+      KEYCLOAK_CLIENT_ID: reservation-backend
+      KEYCLOAK_CLIENT_SECRET: SAoFYQ94ek3EfyPWMkdMglo6Ga1yxQSb
+      FRONTEND_APP_URL: http://localhost:3000
+    ports:
+      - "18080:8080"
+
+  backend-go:
+    build:
+      context: ..
+    depends_on:
+      postgres-go:
+        condition: service_healthy
+      keycloak-go:
+        condition: service_healthy
+      webhook-receiver:
+        condition: service_healthy
+      backend-java:
+        condition: service_started
+    environment:
+      SERVER_PORT: "8080"
+      DB_URL: jdbc:postgresql://postgres-go:5432/prognosedb
+      DB_USER: prognose_user
+      DB_PASSWORD: parity
+      KEYCLOAK_AUTH_SERVER_URL: http://keycloak-go:8180
+      KEYCLOAK_REALM: resource-management
+      KEYCLOAK_CLIENT_ID: reservation-backend
+      KEYCLOAK_CLIENT_SECRET: SAoFYQ94ek3EfyPWMkdMglo6Ga1yxQSb
+      FRONTEND_APP_URL: http://localhost:3000
+      LOG_LEVEL: info
+    ports:
+      - "18081:8080"

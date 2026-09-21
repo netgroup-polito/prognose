@@ -1,0 +1,98 @@
+audit_logs|id|bigint|NO|
+audit_logs|action|character varying|NO|50
+audit_logs|details|character varying|YES|4000
+audit_logs|entity_id|character varying|YES|255
+audit_logs|entity_type|character varying|YES|50
+audit_logs|log_type|character varying|NO|50
+audit_logs|severity|character varying|NO|255
+audit_logs|site_name|character varying|YES|255
+audit_logs|timestamp|timestamp without time zone|NO|
+audit_logs|username|character varying|YES|255
+events|id|bigint|NO|
+events|created_at|timestamp with time zone|YES|
+events|updated_at|timestamp with time zone|YES|
+events|checksum_type|character varying|YES|255
+events|checksum_url|character varying|YES|255
+events|custom_parameters|text|YES|
+events|deleted|boolean|NO|
+events|description|character varying|YES|255
+events|end_time|timestamp with time zone|YES|
+events|end_notified_at|timestamp with time zone|YES|
+events|image_url|character varying|YES|255
+events|keycloak_id|character varying|YES|255
+events|operating_system|character varying|YES|255
+events|start_time|timestamp with time zone|YES|
+events|start_notified_at|timestamp with time zone|YES|
+events|title|character varying|YES|255
+events|resource_id|bigint|NO|
+iso_images|id|bigint|NO|
+iso_images|checksum_type|character varying|YES|20
+iso_images|checksum_url|text|YES|
+iso_images|display_name|character varying|YES|255
+iso_images|image_url|text|YES|
+iso_images|is_active|boolean|YES|
+iso_images|name|character varying|YES|255
+notifications|id|bigint|NO|
+notifications|created_at|timestamp without time zone|YES|
+notifications|updated_at|timestamp without time zone|YES|
+notifications|keycloak_id|character varying|YES|255
+notifications|message|character varying|YES|500
+notifications|read|boolean|NO|
+notifications|type|character varying|YES|255
+resource_types|id|bigint|NO|
+resource_types|created_at|timestamp with time zone|YES|
+resource_types|updated_at|timestamp with time zone|YES|
+resource_types|color|character varying|YES|255
+resource_types|custom_parameters|text|YES|
+resource_types|name|character varying|YES|255
+resource_types|site_id|character varying|YES|255
+resources|id|bigint|NO|
+resources|created_at|timestamp with time zone|YES|
+resources|updated_at|timestamp with time zone|YES|
+resources|location|character varying|YES|255
+resources|name|character varying|YES|255
+resources|site_id|character varying|YES|255
+resources|specs|character varying|YES|255
+resources|status|character varying|YES|255
+resources|parent_id|bigint|YES|
+resources|type_id|bigint|NO|
+ssh_keys|id|bigint|NO|
+ssh_keys|created_at|timestamp without time zone|NO|
+ssh_keys|created_by|character varying|NO|255
+ssh_keys|label|character varying|YES|255
+ssh_keys|ssh_key|character varying|NO|4000
+ssh_keys|updated_at|timestamp without time zone|NO|
+ssh_keys|updated_by|character varying|NO|255
+ssh_keys|user_id|character varying|NO|255
+user_iso_favorites|id|bigint|NO|
+user_iso_favorites|alias|character varying|YES|255
+user_iso_favorites|checksum_url|text|NO|
+user_iso_favorites|created_at|timestamp without time zone|YES|
+user_iso_favorites|image_url|text|NO|
+user_iso_favorites|user_id|character varying|NO|255
+webhook_configs|id|bigint|NO|
+webhook_configs|enabled|boolean|NO|
+webhook_configs|event_type|character varying|YES|255
+webhook_configs|name|character varying|YES|255
+webhook_configs|resource_id|bigint|YES|
+webhook_configs|resource_type_id|bigint|YES|
+webhook_configs|secret|character varying|YES|255
+webhook_configs|url|character varying|YES|255
+webhook_configs|created_at|timestamp without time zone|YES|
+webhook_configs|updated_at|timestamp without time zone|YES|
+webhook_configs|include_sub_resources|boolean|NO|
+webhook_configs|max_retries|integer|NO|
+webhook_configs|retry_delay_seconds|integer|NO|
+webhook_configs|site_id|character varying|YES|255
+webhook_logs|id|bigint|NO|
+webhook_logs|created_at|timestamp without time zone|YES|
+webhook_logs|updated_at|timestamp without time zone|YES|
+webhook_logs|event_type|character varying|YES|255
+webhook_logs|next_retry_at|timestamp without time zone|YES|
+webhook_logs|payload|text|YES|
+webhook_logs|response|text|YES|
+webhook_logs|retry_count|integer|NO|
+webhook_logs|status_code|integer|YES|
+webhook_logs|success|boolean|NO|
+webhook_logs|resource_id|bigint|YES|
+webhook_logs|webhook_id|bigint|YES|

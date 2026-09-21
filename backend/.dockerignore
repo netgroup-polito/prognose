@@ -1,0 +1,6 @@
+# The Dockerfile does COPY . ., so without this the image build context carries the whole
+# parity harness — a 2600-line Keycloak realm, seventeen scenario files and its fixtures —
+# none of which the server binary needs.
+parity/
+migrations/
+*.md

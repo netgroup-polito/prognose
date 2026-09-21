@@ -1,0 +1,90 @@
+# The two endpoints a receiver calls back on. They carry no token: the caller proves who
+# they are with a signature over the exact bytes it sent, checked against the secret of the
+# webhook it names.
+#
+# Every case here is refused, and on purpose. A signature can only be produced by somebody
+# holding the secret, and the two services necessarily generate different secrets for the
+# same webhook, so a scenario cannot sign a body that both of them would accept. What can
+# be compared is everything up to that point: the missing header, the unreadable body, the
+# members that have to be there, and the refusal itself. The accepting path is covered by
+# the unit tests, where the secret is known.
+
+- name: report a delivery with no signature header
+  operation: POST /webhooks/log
+  rawBody: '{"webhookId":"9001","eventType":"EVENT_CREATED","payload":"{}","success":true}'
+
+- name: ask for a notification with no signature header
+  operation: POST /notifications/webhook
+  rawBody: '{"webhookId":"9001","userId":"someone","message":"hello"}'
+
+- name: report a delivery with a body that is not JSON
+  operation: POST /webhooks/log
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: "{nope"
+
+- name: report a delivery that names no webhook
+  operation: POST /webhooks/log
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"eventType":"EVENT_CREATED","payload":"{}","success":true}'
+
+- name: report a delivery that names no event
+  operation: POST /webhooks/log
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"webhookId":"9001","payload":"{}","success":true}'
+
+- name: report a delivery with no payload
+  operation: POST /webhooks/log
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"webhookId":"9001","eventType":"EVENT_CREATED","success":true}'
+
+- name: report a delivery that does not say whether it worked
+  operation: POST /webhooks/log
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"webhookId":"9001","eventType":"EVENT_CREATED","payload":"{}"}'
+
+- name: report a delivery with a signature that does not match
+  operation: POST /webhooks/log
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"webhookId":"9001","eventType":"EVENT_CREATED","payload":"{}","success":true}'
+
+- name: report a delivery for a webhook that does not exist
+  operation: POST /webhooks/log
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"webhookId":"99999","eventType":"EVENT_CREATED","payload":"{}","success":true}'
+
+- name: ask for a notification with a body that is not JSON
+  operation: POST /notifications/webhook
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: "{nope"
+
+- name: ask for a notification that names no webhook
+  operation: POST /notifications/webhook
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"userId":"someone","message":"hello"}'
+
+- name: ask for a notification that names nobody
+  operation: POST /notifications/webhook
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"webhookId":"9001","message":"hello"}'
+
+- name: ask for a notification with no message
+  operation: POST /notifications/webhook
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"webhookId":"9001","userId":"someone"}'
+
+- name: ask for a notification with a signature that does not match
+  operation: POST /notifications/webhook
+  headers:
+    X-Webhook-Signature: not-a-signature
+  rawBody: '{"webhookId":"9001","userId":"someone","message":"hello"}'

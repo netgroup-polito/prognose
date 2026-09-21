@@ -1,0 +1,160 @@
+# Sites come last, because creating one that is not private puts everybody in it and that
+# changes what every other scenario would see. The site made here is removed again.
+
+- name: create a private site
+  operation: POST /sites
+  identity: admin
+  query:
+    isPrivate: "true"
+  body:
+    name: parity-site
+    description: A site the parity run made
+  remember:
+    ownSite: id
+
+- name: read back the site just created
+  operation: GET /sites/{id}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+
+- name: list the people in the new site
+  operation: GET /sites/{id}/users
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+
+- name: list the administrators of the new site
+  operation: GET /sites/{id}/admins
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+
+- name: add somebody to the site
+  operation: POST /sites/{id}/users/{userId}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+    userId: "{{ user 'jsmith' }}"
+
+- name: add the same person twice
+  operation: POST /sites/{id}/users/{userId}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+    userId: "{{ user 'jsmith' }}"
+
+- name: refuse to add somebody as a plain user
+  operation: POST /sites/{id}/users/{userId}
+  identity: jsmith
+  path:
+    id: "{{ remembered 'ownSite' }}"
+    userId: "{{ user 'gverdi' }}"
+
+- name: list the people in the site after adding one
+  operation: GET /sites/{id}/users
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+
+- name: make somebody an administrator of the site
+  operation: POST /sites/{id}/admins/{userId}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+    userId: "{{ user 'jsmith' }}"
+
+# The same stale cache, seen from another side: Java's cached list of jsmith's realm roles
+# is not thrown away when a role is granted, so the role it was just given is missing here.
+- name: list the administrators after adding one
+  operation: GET /sites/{id}/admins
+  identity: admin
+  expectDifference: >-
+    Java omits the role it has just granted, because its cached list of a person's
+    roles is not evicted when one changes. See backend-next-steps.md section 14.
+  path:
+    id: "{{ remembered 'ownSite' }}"
+
+- name: take the administrator role away again
+  operation: DELETE /sites/{id}/admins/{userId}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+    userId: "{{ user 'jsmith' }}"
+
+- name: take an administrator role away as somebody who administers the site
+  operation: DELETE /sites/{id}/admins/{userId}
+  identity: jsmith
+  path:
+    id: "{{ remembered 'ownSite' }}"
+    userId: "{{ user 'gverdi' }}"
+
+- name: remove somebody from the site
+  operation: DELETE /sites/{id}/users/{userId}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+    userId: "{{ user 'jsmith' }}"
+
+- name: remove somebody who is not in the site
+  operation: DELETE /sites/{id}/users/{userId}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+    userId: "{{ user 'jsmith' }}"
+
+# jsmith administered this site a moment ago and no longer does. Java still treats them as
+# an administrator: it caches the answer to "does this person administer that site" and
+# never throws it away, so revoking the role has no effect until the service restarts. The
+# Go service refuses, which is the point of backend-next-steps.md section 14 — the one
+# place where reproducing Java would mean shipping the hole into the new service.
+#
+# The case is a read, on purpose: a write would leave one database with a row the other
+# does not have, and the run would then always report a difference it cannot explain.
+- name: read the people of a site as somebody whose site-admin role was just revoked
+  operation: GET /sites/{id}/users
+  identity: jsmith
+  expectDifference: >-
+    Java allows it because its site-admin answer is cached and never evicted;
+    Go refuses. See backend-next-steps.md section 14.
+  path:
+    id: "{{ remembered 'ownSite' }}"
+
+# Deleting a site leaves its <name>_site_admin role assigned to whoever held it, in both
+# services, so the role is given up here. Without this the next run would start with a
+# person holding a role for a site that no longer exists, and every listing that shows
+# roles would differ between two realms that have seen different numbers of runs.
+- name: give up the administrator role before the site goes
+  operation: DELETE /sites/{id}/admins/{userId}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+    userId: "{{ user 'admin' }}"
+
+- name: refuse to delete a site as a plain user
+  operation: DELETE /sites/{id}
+  identity: jsmith
+  path:
+    id: "{{ remembered 'ownSite' }}"
+
+- name: delete a site that does not exist
+  operation: DELETE /sites/{id}
+  identity: admin
+  path:
+    id: "00000000-0000-0000-0000-000000000000"
+
+- name: delete the site
+  operation: DELETE /sites/{id}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+
+- name: read back a site after it was deleted
+  operation: GET /sites/{id}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownSite' }}"
+
+- name: list the sites at the end
+  operation: GET /sites
+  identity: admin

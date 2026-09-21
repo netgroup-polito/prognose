@@ -1,0 +1,33 @@
+- name: list the images anybody may choose
+  operation: GET /iso-images
+  identity: jsmith
+
+- name: list every image as a global administrator
+  operation: GET /iso-images/admin
+  identity: admin
+
+- name: list every image as a plain user
+  operation: GET /iso-images/admin
+  identity: jsmith
+
+- name: read my own favourites
+  operation: GET /iso-images/favorites
+  identity: jsmith
+  query:
+    userId: "{{ user 'jsmith' }}"
+
+- name: read somebody else's favourites as a global administrator
+  operation: GET /iso-images/favorites
+  identity: admin
+  query:
+    userId: "{{ user 'jsmith' }}"
+
+- name: read somebody else's favourites as a plain user
+  operation: GET /iso-images/favorites
+  identity: gverdi
+  query:
+    userId: "{{ user 'jsmith' }}"
+
+- name: read favourites without saying whose
+  operation: GET /iso-images/favorites
+  identity: jsmith

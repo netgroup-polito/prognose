@@ -1,0 +1,118 @@
+- name: refuse a resource type with no name
+  operation: POST /resource-types
+  identity: admin
+  body:
+    color: "#abcdef"
+    siteId: "{{ site 'polito' }}"
+
+- name: refuse a resource type whose colour is too long
+  operation: POST /resource-types
+  identity: admin
+  body:
+    name: Too colourful
+    color: "#abcdefff"
+    siteId: "{{ site 'polito' }}"
+
+- name: refuse a resource type from a plain user
+  operation: POST /resource-types
+  identity: jsmith
+  body:
+    name: Not allowed
+    color: "#abcdef"
+    siteId: "{{ site 'polito' }}"
+
+- name: refuse a resource type with no site
+  operation: POST /resource-types
+  identity: admin
+  body:
+    name: Homeless type
+
+- name: create a resource type
+  operation: POST /resource-types
+  identity: admin
+  body:
+    name: Parity type
+    color: "#abcdef"
+    siteId: "{{ site 'polito' }}"
+    customParameters: "{}"
+  remember:
+    ownType: id
+
+- name: read back the resource type just created
+  operation: GET /resource-types/{id}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownType' }}"
+
+- name: create a resource type as a site administrator
+  operation: POST /resource-types
+  identity: gverdi
+  body:
+    name: Parity type from a site administrator
+    color: "#123456"
+    siteId: "{{ site 'polito' }}"
+  remember:
+    siteAdminType: id
+
+- name: update the resource type
+  operation: PUT /resource-types/{id}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownType' }}"
+  body:
+    name: Parity type renamed
+    color: "#123456"
+    customParameters: '{"a":1}'
+
+- name: refuse an update from a plain user
+  operation: PUT /resource-types/{id}
+  identity: jsmith
+  path:
+    id: "{{ remembered 'ownType' }}"
+  body:
+    name: Not allowed
+    color: "#000000"
+
+- name: update a resource type that does not exist
+  operation: PUT /resource-types/{id}
+  identity: admin
+  path:
+    id: "99999"
+  body:
+    name: Nowhere
+
+- name: refuse to delete a resource type that resources still use
+  operation: DELETE /resource-types/{id}
+  identity: admin
+  path:
+    id: "{{ resourceType 'Server' }}"
+
+- name: refuse to delete a resource type as a plain user
+  operation: DELETE /resource-types/{id}
+  identity: jsmith
+  path:
+    id: "{{ remembered 'ownType' }}"
+
+- name: delete a resource type that does not exist
+  operation: DELETE /resource-types/{id}
+  identity: admin
+  path:
+    id: "99999"
+
+- name: delete the resource type
+  operation: DELETE /resource-types/{id}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownType' }}"
+
+- name: read back a resource type after it was deleted
+  operation: GET /resource-types/{id}
+  identity: admin
+  path:
+    id: "{{ remembered 'ownType' }}"
+
+- name: delete the resource type a site administrator made
+  operation: DELETE /resource-types/{id}
+  identity: gverdi
+  path:
+    id: "{{ remembered 'siteAdminType' }}"

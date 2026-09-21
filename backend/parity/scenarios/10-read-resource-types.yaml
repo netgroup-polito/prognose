@@ -1,0 +1,55 @@
+- name: list resource types as a global administrator
+  operation: GET /resource-types
+  identity: admin
+
+- name: list resource types as a site administrator
+  operation: GET /resource-types
+  identity: gverdi
+
+- name: list resource types as a plain user
+  operation: GET /resource-types
+  identity: jsmith
+
+- name: list the resource types of a site the caller belongs to
+  operation: GET /resource-types
+  identity: admin
+  query:
+    siteId: "{{ site 'polito' }}"
+
+- name: list the resource types of a site that does not exist
+  operation: GET /resource-types
+  identity: jsmith
+  query:
+    siteId: "00000000-0000-0000-0000-000000000000"
+
+- name: list resource types without a token
+  operation: GET /resource-types
+
+- name: read one resource type
+  operation: GET /resource-types/{id}
+  identity: admin
+  path:
+    id: "1"
+
+- name: read one resource type as a plain user
+  operation: GET /resource-types/{id}
+  identity: jsmith
+  path:
+    id: "1"
+
+- name: read a resource type that does not exist
+  operation: GET /resource-types/{id}
+  identity: admin
+  path:
+    id: "99999"
+
+- name: read a resource type whose identifier is not a number
+  operation: GET /resource-types/{id}
+  identity: admin
+  path:
+    id: "abc"
+
+- name: read one resource type without a token
+  operation: GET /resource-types/{id}
+  path:
+    id: "1"
