@@ -51,10 +51,6 @@ cd frontend && npm test          # unit
 checks that booking a machine produces the correct Kubernetes object. It needs no hardware —
 `tests/e2e/README.md` explains why.
 
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
-
 ## Licence
 
 Apache 2.0. See [LICENSE](LICENSE).

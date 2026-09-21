@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Which jobs need to run. The full-stack job takes the better part of an hour, so a change
+  # to documentation should not start it.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      stack: ${{ steps.filter.outputs.stack }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+            frontend:
+              - 'frontend/**'
+            stack:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'tests/**'
+              - 'contracts/**'
+              - 'examples/**'
+              - 'deploy/compose/**'
+              - '.github/workflows/ci.yml'
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test ./...
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:ci
+      - run: npm run build
+
+  chart:
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: helm lint deploy/chart
+      - name: Render with the default values
+        run: |
+          helm template ci deploy/chart \
+            --set be.secrets.keycloakClientSecret=ci \
+            --set eventProcessor.secrets.keycloakClientSecret=ci \
+            --set postgresql.auth.password=ci > /dev/null
+
+  # Every component together, in Docker, driven through a real browser, ending at the
+  # Kubernetes object a provisioned machine would be described by. No hardware involved —
+  # tests/e2e/README.md explains why none is needed.
+  full-stack:
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both backends. Comparing the results is how a difference between them is found, and
+        # that stays possible after the Java source is gone, because the published image does
+        # not have to go with it.
+        backend: [go, java]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+      - name: Install the test runner
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - run: ./tests/e2e/run.sh --backend ${{ matrix.backend }}
+      - name: Keep the evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-${{ matrix.backend }}
+          path: tests/e2e/.playwright/**
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: What the services said
+        if: failure()
+        run: docker compose -f tests/e2e/compose.yaml --profile ${{ matrix.backend }} logs --tail 200

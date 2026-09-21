@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not work the way it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Frontend
+        - Backend
+        - Provisioning a machine
+        - Deployment (Helm, compose)
+        - Tests
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: >
+        If it happens on the local stack, say which user you were signed in as. If it involves
+        a booking, the resource and the times matter.
+      placeholder: |
+        1. Sign in as jsmith
+        2. Open the calendar
+        3. ...
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >
+        Relevant output. For provisioning problems the backend and event processor logs are the
+        useful ones, and the request id in the backend's log lines ties them together.
+      render: text
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: A release, or the commit you are on.

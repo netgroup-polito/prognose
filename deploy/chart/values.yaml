@@ -58,7 +58,8 @@ eventProcessor:
   # Must stay at 1. The event processor polls for bookings that are due and posts a webhook,
   # with no lock and no claim on the rows it picks up, so two replicas select the same booking
   # and both send. A duplicate provisioning instruction installs a machine twice, and a
-  # duplicate teardown destroys one. See docs/scaling-the-event-processor.md.
+  # duplicate teardown destroys one. Claiming rows so that replicas cannot overlap is
+  # planned work; until it lands, this value is not a choice.
   replicaCount: 1
   image:
     repository: docker.io/prognosepolito/reservation-event-processor
