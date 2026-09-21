@@ -1,0 +1,45 @@
+# Dependencies
+**/node_modules/
+
+# Build output
+build/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Secrets and local settings. Only .env.example is committed; a plain .env is not,
+# which the frontend's own rules used to miss because they were anchored to .env.local.
+.env
+.env.*
+!.env.example
+
+# Playwright: browser sessions hold live Keycloak tokens, and traces hold request bodies.
+.playwright/
+playwright-report/
+test-results/
+
+# Generated before every test run by tests/e2e/run.sh
+tests/e2e/keycloak/import/
+tests/e2e/kubernetes/hosts.generated.yaml
+
+# Written and removed by backend/parity/seed-both.sh; left behind by an aborted run
+backend/parity/seeded.sql
+
+# Go
+*.test
+*.out
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Agent settings that are per-machine
+.claude/settings.local.json
