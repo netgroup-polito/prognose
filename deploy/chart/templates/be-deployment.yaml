@@ -23,7 +23,7 @@ spec:
             httpGet:
               path: /api/actuator/health/readiness
               port: {{ .Values.be.containerPort }}
-            initialDelaySeconds: 170
+            initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
@@ -31,7 +31,7 @@ spec:
             httpGet:
               path: /api/actuator/health/liveness
               port: {{ .Values.be.containerPort }}
-            initialDelaySeconds: 190
+            initialDelaySeconds: 10
             periodSeconds: 15
             timeoutSeconds: 5
             failureThreshold: 3

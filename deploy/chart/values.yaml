@@ -3,12 +3,11 @@ be:
   replicaCount: 1
   image:
     repository: docker.io/prognosepolito/prognose-backend
-    tag: 1.9.10-postgres # Specify desired backend image version
+    # No -postgres or -oracle suffix any more: those existed because the Java image was
+    # built twice, once per JDBC driver. This service speaks to Postgres only.
+    tag: "2.0.0"
   containerPort: 8080
   config:
-    # If using PostgreSQL, use the -postgresql image
-    # If using Oracle DB, use the -oracle image
-
     # Specify dbUrl only if postgresql.enabled is set to false, as the application will not deploy its own PostgreSQL instance.
     # dbUrl: "<db_url>" # Example Oracle: jdbc:oracle:thin:@//host:port/service_name, 
     # Example Postgres: jdbc:postgresql://host:port/database
@@ -42,7 +41,7 @@ fe:
   replicaCount: 1
   image:
     repository: docker.io/prognosepolito/prognose-frontend
-    tag: 1.5.15
+    tag: "2.0.0"
   config:
     keycloakClientId: prognose-fe
   ingress:

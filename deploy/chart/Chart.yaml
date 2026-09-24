@@ -3,7 +3,7 @@ name: prognose
 description: A Helm chart for Kubernetes prognose application
 
 # Chart version
-version: 0.2.0
+version: 1.0.0
 
 # Application version
-appVersion: "1.6.2"
+appVersion: "2.0.0"
