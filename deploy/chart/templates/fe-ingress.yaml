@@ -1,17 +1,36 @@
+{{- if .Values.fe.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ .Release.Name }}-fe-ingress
   labels:
     {{- include "prognose.labels" (dict "context" . "component" "frontend") | nindent 4 }}
+  {{- if or .Values.fe.ingress.clusterIssuer .Values.fe.ingress.annotations }}
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-production
+    {{- with .Values.fe.ingress.clusterIssuer }}
+    cert-manager.io/cluster-issuer: {{ . }}
+    {{- end }}
+    {{- with .Values.fe.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
 spec:
-  ingressClassName: nginx-external
+  {{- with .Values.fe.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
   rules:
     - host: {{ .Values.fe.ingress.host }}
       http:
         paths:
+          {{- range .Values.fe.ingress.extraPaths }}
+          - backend:
+              service:
+                name: {{ .serviceName }}
+                port:
+                  number: {{ .servicePort }}
+            path: {{ .path }}
+            pathType: Prefix
+          {{- end }}
           - backend:
               service:
                 name: {{ .Release.Name }}-fe-service
@@ -22,4 +41,5 @@ spec:
   tls:
     - hosts:
         - {{ .Values.fe.ingress.host }}
-      secretName: prognose-fe-ingress-tls
+      secretName: {{ .Values.fe.ingress.tlsSecretName | default (printf "%s-fe-ingress-tls" .Release.Name) }}
+{{- end }}

@@ -1,109 +1,65 @@
-# Prognose Helm Chart
+# Prognose Helm chart
 
-This Helm chart deploys a resource management application consisting of a backend service and a frontend service. It also provides the option to deploy a PostgreSQL database instance alongside the application or connect to an external database (PostgreSQL or Oracle).
-
-## Chart Structure
-
-The chart includes the following files:
-
-- **Chart.yaml**: Contains metadata about the Helm chart, including the chart name, version, and description.
-- **values.yaml**: Defines the default configuration values for the chart. Users can override these values when installing the chart.
-- **templates/**: Contains the Kubernetes resource templates for the application:
-  - **be-configmap.yaml**: ConfigMap for the backend service.
-  - **be-deployment.yaml**: Deployment resource for the backend service.
-  - **be-ingress.yaml**: Ingress resource for the backend service.
-  - **be-secret.yaml**: Secret resource for sensitive information related to the backend service.
-  - **be-service.yaml**: Service resource for the backend service.
-  - **fe-configmap.yaml**: ConfigMap for the frontend service.
-  - **fe-deployment.yaml**: Deployment resource for the frontend service.
-  - **fe-ingress.yaml**: Ingress resource for the frontend service.
-  - **fe-service.yaml**: Service resource for the frontend service.
-  - **postgres-configmap.yaml**: ConfigMap for the internal PostgreSQL service (if enabled).
-  - **postgres-deployment.yaml**: Deployment resource for the internal PostgreSQL service (if enabled).
-  - **postgres-pvc.yaml**: PersistentVolumeClaim for the internal PostgreSQL service (if enabled and persistence is enabled).
-  - **postgres-secret.yaml**: Secret resource for the internal PostgreSQL service (if enabled).
-  - **postgres-service.yaml**: Service resource for the internal PostgreSQL service (if enabled).
-- **NOTES.txt**: Notes displayed to the user after the chart is installed.
-- **_helpers.tpl**: Helper templates that can be reused throughout the other template files.
-
-## Installation Instructions
-
-To install the chart, use the following command:
+Deploys the Prognose backend and frontend, and optionally a Postgres database, a Keycloak,
+the provisioners in `provisioners/`, and a network policy around all of them.
 
 ```bash
-helm install <release-name> ./deploy/chart
+helm install prognose deploy/chart -n prognose --create-namespace -f my-values.yaml
 ```
 
-Replace `<release-name>` with your desired release name.
+Every setting, with what it does, is in [`values.yaml`](values.yaml). The defaults deploy the
+backend, the frontend and a Postgres with a volume, and expect an existing Keycloak. They set
+no ingress class and no certificate issuer; set both for your cluster.
 
-## Configuration
+## What has to be set
 
-You can customize the deployment by modifying the `values.yaml` file or by providing your own values file during installation (`helm install -f my-values.yaml ...`). This file contains all the configurable parameters for the chart.
+| | |
+|---|---|
+| `be.secrets.keycloakClientSecret` | The secret of the backend's service-account client. It needs the realm-management roles to read users and groups, and to change them if people and sites are to be managed from Prognose. |
+| `be.config.keycloakAuthServerUrl`, `keycloakRealm`, `keycloakClientId` | |
+| `postgresql.auth.password` | With the bundled Postgres. Otherwise `postgresql.enabled: false`, `be.config.dbUrl`, `be.secrets.dbUser` and `be.secrets.dbPassword`. |
+| `be.ingress.host`, `fe.ingress.host` | |
 
-Key configuration sections in `values.yaml`:
+The backend creates its tables on first start (`backend/migrations`). Against a database
+whose user may not create tables, set `be.config.runMigrations: false` and apply the
+migrations yourself.
 
-*   **`app`**: Application name.
-*   **`namespace`**: Target namespace for deployment.
-*   **`be` (Backend)**:
-    *   `replicaCount`: Number of backend pods.
-    *   `image`: Backend container image repository and tag.
-        *   **Important**: Use the image tag ending in `-postgres` if using PostgreSQL (either internal or external). Use the tag ending in `-oracle` if using an external Oracle database.
-    *   `containerPort`: Port the backend container listens on.
-    *   `config`: Backend application configuration.
-        *   `dbUrl`: **Required only if `postgresql.enabled` is `false`**. The JDBC URL for the external database.
-        *   `keycloakAuthServerUrl`: URL of the Keycloak authentication server.
-        *   `keycloakRealm`: Keycloak realm name.
-    *   `secrets`: Base64 encoded secrets for the backend.
-        *   `dbUser`, `dbPassword`: **Required only if `postgresql.enabled` is `false`**. Credentials for the external database.
-        *   `keycloakClientSecret`: Keycloak client secret.
-        *   `keycloakAdminUser`, `keycloakAdminPassword`: Keycloak admin credentials.
-    *   `ingress`: Ingress configuration (host, path).
-    *   `resources`: CPU/Memory resource limits and requests.
-*   **`fe` (Frontend)**:
-    *   `replicaCount`: Number of frontend pods.
-    *   `image`: Frontend container image repository and tag.
-    *   `config`: Frontend application configuration.
-        *   `keycloakClientId`: Keycloak client ID for frontend authentication.
-    *   `ingress`: Ingress configuration (host).
-    *   `resources`: CPU/Memory resource limits and requests.
+## Shapes this chart is used in
 
-*   **`postgresql`**:
-    *   `enabled`: Set to `true` to deploy a PostgreSQL instance within the cluster using this chart. Set to `false` to use an external database.
-    *   `image`: PostgreSQL container image repository and tag.
-    *   `auth`: Credentials for the internal PostgreSQL instance (used if `enabled: true`).
-        *   `username`, `password`: Base64 encoded database credentials.
-        *   `database`: Name of the database to create.
-    *   `persistence`: Configuration for PostgreSQL data persistence (PVC).
-        *   `enabled`: Enable/disable persistent volume.
-        *   `storageClass`: Storage class for the PVC.
-        *   `size`: Size of the PVC.
+**Self-contained**, for a demo: `keycloak.enabled` with a realm imported from a ConfigMap,
+`postgresql.extraDatabases: [keycloak]`, and Keycloak served on the frontend's host through
+`fe.ingress.extraPaths`. The backend can reach that Keycloak by service name while the
+browser uses the public address: set `be.config.keycloakAuthServerUrl` to
+`http://<release>-keycloak-service:8080/auth` and `fe.config.keycloakUrl` to the public one.
+The backend only checks a token's signature, not which address it was issued for.
 
-### Database Configuration Examples
+**With provisioners**: `provisioners.metal3.enabled` and `provisioners.ciscoSwitchPort.enabled`
+deploy them. The webhooks that send them bookings are then either stored in the database and
+managed from the administration page, as usual, or listed in `be.staticProvisioners`, which
+fixes them for the deployment. The Metal3 provisioner gets a Role in
+`provisioners.metal3.hostNamespace` and nowhere else.
 
-**1. Deploying with Internal PostgreSQL:**
+**A second deployment reading another's database**, to try a new version against real data:
+`be.config.eventProcessorMode: observe` with `be.staticProvisioners`, `runMigrations: false`,
+and a database user that may not update `events.start_notified_at` or
+`events.end_notified_at`, or delete from `events`. In observe mode the backend announces
+bookings to its own provisioners without marking them announced or removing cancelled ones,
+so the deployment that owns the database still does all of that itself. If both provisioners
+act on a cluster with real machines, give the Metal3 one `requirePausedHosts` and
+`createMissingHosts` in a namespace of its own.
 
-Set `postgresql.enabled: true`. Configure `postgresql.auth` with the desired base64 encoded username and password. Ensure `be.image.tag` ends with `-postgres`. Do **not** set `be.config.dbUrl`, `be.secrets.dbUser`, or `be.secrets.dbPassword`.
+## Network policy
 
-**2. Using an External PostgreSQL Database:**
+`networkPolicy.enabled` refuses all traffic to and from the release's pods except: between
+its own pods; from the namespaces in `networkPolicy.ingressControllerNamespaces`, to the
+frontend, the backend and Keycloak; DNS in `networkPolicy.dnsNamespace`; and addresses outside
+`networkPolicy.privateRanges`, such as a Keycloak or a provisioner reached by a public address.
+Anything more, such as the Kubernetes API for the Metal3 provisioner, goes in
+`networkPolicy.extraEgress`.
 
-Set `postgresql.enabled: false`. Provide the external database connection details:
-*   `be.config.dbUrl`: e.g., `jdbc:postgresql://your-external-postgres-host:5432/your-db`
-*   `be.secrets.dbUser`: Base64 encoded username.
-*   `be.secrets.dbPassword`: Base64 encoded password.
-Ensure `be.image.tag` ends with `-postgres`.
+## Checking a change
 
-**3. Using an External Oracle Database:**
-
-Set `postgresql.enabled: false`. Provide the external database connection details:
-*   `be.config.dbUrl`: e.g., `jdbc:oracle:thin:@//your-external-oracle-host:1521/your-service-name`
-*   `be.secrets.dbUser`: Base64 encoded username.
-*   `be.secrets.dbPassword`: Base64 encoded password.
-Ensure the `be.image.tag` ends with `-oracle`. (Note: The event processor might not support Oracle, check its documentation).
-
-## Usage Examples
-
-After installation, you can access the backend service, frontend service, and event processor service using the defined Ingress resources. Make sure to configure your DNS settings to point to the Ingress controller's external IP.
-
-## License
-
-This project is licensed under the MIT License.
+```bash
+helm lint deploy/chart --set be.secrets.keycloakClientSecret=x --set postgresql.auth.password=x
+helm template prognose deploy/chart -f my-values.yaml
+```

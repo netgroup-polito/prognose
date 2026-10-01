@@ -1,0 +1,97 @@
+{{- with .Values.provisioners.ciscoSwitchPort }}
+{{- if .enabled }}
+{{- $name := printf "%s-provisioner-cisco-switch-port" $.Release.Name }}
+{{- $labels := include "prognose.labels" (dict "context" $ "component" "provisioner-cisco-switch-port") }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+type: Opaque
+data:
+  WEBHOOK_SECRET: {{ .webhookSecret | required "provisioners.ciscoSwitchPort.webhookSecret is required" | b64enc | quote }}
+  {{- if not .dryRun }}
+  SWITCH_PASSWORD: {{ .switch.password | required "provisioners.ciscoSwitchPort.switch.password is required unless dryRun" | b64enc | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "prognose.selectorLabels" (dict "context" $ "component" "provisioner-cisco-switch-port") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "prognose.selectorLabels" (dict "context" $ "component" "provisioner-cisco-switch-port") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "prognose.selectorLabels" (dict "context" $ "component" "provisioner-cisco-switch-port") | nindent 8 }}
+      annotations:
+        checksum/settings: {{ toJson . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "prognose.imagePullSecrets" $ | nindent 6 }}
+      containers:
+        - name: provisioner
+          image: "{{ .image.repository }}:{{ .image.tag }}"
+          imagePullPolicy: {{ .image.pullPolicy }}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: WEBHOOK_SECRET
+            - { name: RESOURCE_TYPE, value: {{ .resourceType | quote }} }
+            - { name: DEFAULT_VLAN_ID, value: {{ .defaultVlan | quote }} }
+            - { name: VLAN_NAME_PREFIX, value: {{ .vlanNamePrefix | quote }} }
+            - { name: DRY_RUN, value: {{ .dryRun | quote }} }
+            - { name: LOG_LEVEL, value: {{ .logLevel | quote }} }
+            {{- if not .dryRun }}
+            - { name: SWITCH_HOST, value: {{ .switch.host | required "provisioners.ciscoSwitchPort.switch.host is required unless dryRun" | quote }} }
+            - { name: SWITCH_USERNAME, value: {{ .switch.username | required "provisioners.ciscoSwitchPort.switch.username is required unless dryRun" | quote }} }
+            - name: SWITCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: SWITCH_PASSWORD
+            {{- end }}
+            - { name: SWITCH_DEVICE_TYPE, value: {{ .switch.deviceType | quote }} }
+            - { name: SWITCH_PORT, value: {{ .switch.port | quote }} }
+            - { name: SWITCH_TIMEOUT, value: {{ .switch.timeout | quote }} }
+            {{- with .webhookLogEndpoint }}
+            - { name: WEBHOOK_LOG_ENDPOINT, value: {{ . | quote }} }
+            {{- end }}
+            {{- with .notificationEndpoint }}
+            - { name: NOTIFICATION_ENDPOINT, value: {{ . | quote }} }
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+{{- end }}
+{{- end }}

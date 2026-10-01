@@ -1,0 +1,17 @@
+{{- if .Values.keycloak.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-keycloak-service
+  labels:
+    {{- include "prognose.labels" (dict "context" . "component" "keycloak") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "prognose.selectorLabels" (dict "context" . "component" "keycloak") | nindent 4 }}
+{{- end }}

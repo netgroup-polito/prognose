@@ -1,0 +1,17 @@
+{{- if and .Values.be.enabled .Values.be.staticProvisioners }}
+{{- $provisioners := include "prognose.staticProvisioners" . | fromJsonArray }}
+# The provisioners the backend announces to instead of the webhooks in its database. Their
+# secrets are in the backend's Secret, under the variables named here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-be-provisioners
+  labels:
+    {{- include "prognose.labels" (dict "context" . "component" "backend") | nindent 4 }}
+data:
+  provisioners.yaml: |
+    provisioners:
+    {{- range $provisioners }}
+      - {{ omit . "secret" | toJson }}
+    {{- end }}
+{{- end }}

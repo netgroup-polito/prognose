@@ -1,0 +1,4 @@
+# The chart's defaults, with the two values they leave for the deployer.
+be:
+  secrets: {keycloakClientSecret: not-a-real-secret}
+postgresql: {auth: {password: not-a-real-password}}

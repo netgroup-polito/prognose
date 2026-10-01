@@ -1,3 +1,4 @@
+{{- if .Values.be.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -5,20 +6,27 @@ metadata:
   labels:
     {{- include "prognose.labels" (dict "context" . "component" "backend") | nindent 4 }}
 data:
-  # Application Configuration
   SERVER_PORT: {{ .Values.be.containerPort | quote }}
-  
-  # Database Configuration
-  DB_TYPE: {{ .Values.be.config.databaseType | quote }}
+  LOG_LEVEL: {{ .Values.be.config.logLevel | quote }}
+
   DB_URL: {{ include "prognose.database.url" . }}
-  
-  # Keycloak Configuration  
+  {{- with .Values.be.config.dbApplicationName }}
+  DB_APPLICATION_NAME: {{ . | quote }}
+  {{- end }}
+  RUN_MIGRATIONS: {{ .Values.be.config.runMigrations | quote }}
+
   KEYCLOAK_AUTH_SERVER_URL: {{ .Values.be.config.keycloakAuthServerUrl | quote }}
   KEYCLOAK_REALM: {{ .Values.be.config.keycloakRealm | quote }}
   KEYCLOAK_CLIENT_ID: {{ .Values.be.config.keycloakClientId | quote }}
-  
-  # CORS Configuration
-  FRONTEND_APP_URL: "https://{{ .Values.fe.ingress.host }}/"
 
-  # How often bookings are checked for starting, ending or having been cancelled
+  # Where the browser loads the frontend from. Requests from anywhere else are refused.
+  FRONTEND_APP_URL: {{ .Values.be.config.frontendAppUrl | default (printf "https://%s/" .Values.fe.ingress.host) | quote }}
+
+  # normal, observe or off, and how often, in milliseconds, bookings are checked for
+  # starting, ending or having been cancelled.
+  EVENT_PROCESSOR_MODE: {{ .Values.be.config.eventProcessorMode | quote }}
   EVENT_PROCESSOR_RATE: {{ .Values.be.config.eventProcessorRate | quote }}
+  {{- if .Values.be.staticProvisioners }}
+  PROVISIONERS_FILE: /etc/prognose/provisioners.yaml
+  {{- end }}
+{{- end }}

@@ -1,12 +1,17 @@
+{{- if .Values.fe.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ .Release.Name }}-fe-config # Corrected name templating
+  name: {{ .Release.Name }}-fe-config
   labels:
     {{- include "prognose.labels" (dict "context" . "component" "frontend") | nindent 4 }}
 data:
-  REACT_APP_API_URL: "https://{{ .Values.be.ingress.host }}{{ .Values.be.ingress.path }}"
-  REACT_APP_KEYCLOAK_URL: {{ .Values.be.config.keycloakAuthServerUrl | quote }}
+  REACT_APP_API_URL: {{ include "prognose.frontend.apiUrl" . | quote }}
+  # The address the browser reaches Keycloak at, which is not always the one the backend
+  # uses: a backend next to its Keycloak reaches it by service name.
+  REACT_APP_KEYCLOAK_URL: {{ .Values.fe.config.keycloakUrl | default .Values.be.config.keycloakAuthServerUrl | quote }}
   REACT_APP_KEYCLOAK_REALM: {{ .Values.be.config.keycloakRealm | quote }}
   REACT_APP_KEYCLOAK_CLIENT_ID: {{ .Values.fe.config.keycloakClientId | quote }}
+  REACT_APP_SERVER_LOGIN: {{ .Values.fe.config.serverLogin | quote }}
   NODE_ENV: "production"
+{{- end }}

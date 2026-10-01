@@ -1,84 +1,253 @@
 app: prognose
+
+# Secrets for pulling images from a private registry, applied to every pod.
+# - name: my-registry
+imagePullSecrets: []
+
 be:
+  # false for a frontend-only release that uses a backend deployed elsewhere.
+  enabled: true
   replicaCount: 1
   image:
     repository: docker.io/prognosepolito/prognose-backend
-    # No -postgres or -oracle suffix any more: those existed because the Java image was
-    # built twice, once per JDBC driver. This service speaks to Postgres only.
     tag: "2.0.0"
+    pullPolicy: IfNotPresent
   containerPort: 8080
   config:
-    # Specify dbUrl only if postgresql.enabled is set to false, as the application will not deploy its own PostgreSQL instance.
-    # dbUrl: "<db_url>" # Example Oracle: jdbc:oracle:thin:@//host:port/service_name, 
-    # Example Postgres: jdbc:postgresql://host:port/database
+    # Only when postgresql.enabled is false. jdbc:postgresql://host:5432/database, or
+    # postgresql://; query parameters such as sslmode or pool_max_conns are kept.
+    dbUrl: ""
+    # What Postgres shows for this service's connections. Empty leaves the driver's default.
+    dbApplicationName: ""
+    # Whether the backend brings the schema up to date when it starts. Turn it off where the
+    # database user may not create tables, and apply backend/migrations by hand.
+    runMigrations: true
     keycloakAuthServerUrl: https://keycloak.example.com
     keycloakRealm: prognose
     keycloakClientId: prognose-app
-    # How often the backend looks for bookings that are starting, ending or cancelled, in
-    # milliseconds. It announces them to the configured webhooks, which is the work the
-    # separate event processor used to do.
+    # Where the browser loads the frontend from. Empty means https://<fe.ingress.host>/.
+    frontendAppUrl: ""
+    # What the backend does about bookings starting, ending or being cancelled:
+    #   normal   announce them to the provisioners, and record that it has
+    #   observe  announce them and write nothing; needs staticProvisioners. For a second
+    #            deployment reading another deployment's database
+    #   off      nothing
+    eventProcessorMode: normal
+    # How often it looks, in milliseconds.
     eventProcessorRate: 60000
+    logLevel: info
   secrets:
-    # Provide dbUser and dbPassword only if postgresql.enabled is set to false, as the application will not deploy its own PostgreSQL instance.
-    # dbUser: <db_username>
-    # dbPassword: <db_password>
-    keycloakClientSecret: <keycloak_client_secret>
+    # Only when postgresql.enabled is false.
+    dbUser: ""
+    dbPassword: ""
+    keycloakClientSecret: ""
+  # Provisioners to announce bookings to instead of the webhooks stored in the database. When
+  # this is set, webhooks cannot be created, changed or deleted through the API. Each entry
+  # either names a provisioner this chart deploys, which fills in its address and secret:
+  # - id: 1
+  #   name: metal3
+  #   provisioner: metal3            # or ciscoSwitchPort
+  #   eventTypes: [EVENT_START, EVENT_END, EVENT_DELETED]
+  #   resourceTypes: [Server]
+  # or gives them itself:
+  # - id: 2
+  #   name: elsewhere
+  #   url: https://provisioner.example.com/webhook
+  #   secret: <shared secret>
+  #   sites: [<site id>]
+  # Leaving eventTypes, resourceTypes or sites out means every one.
+  staticProvisioners: []
   ingress:
+    enabled: true
     host: prognose.example.com
     path: /api
-  resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
+    className: ""
+    # A cert-manager ClusterIssuer. Empty adds no annotation.
+    clusterIssuer: ""
+    annotations: {}
+    # Empty means <release name>-be-ingress-tls.
+    tlsSecretName: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
 fe:
+  enabled: true
   replicaCount: 1
   image:
     repository: docker.io/prognosepolito/prognose-frontend
     tag: "2.0.0"
+    pullPolicy: IfNotPresent
   config:
     keycloakClientId: prognose-fe
+    # The address the browser reaches Keycloak at. Empty means be.config.keycloakAuthServerUrl.
+    keycloakUrl: ""
+    # The address the browser reaches the API at. Empty means https://<be.ingress.host><be.ingress.path>.
+    apiUrl: ""
+    # The login name shown in the hints for connecting to a booked machine.
+    serverLogin: ""
   ingress:
     host: prognose.example.com
-  resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
-# PostgreSQL configuration section
+    className: ""
+    clusterIssuer: ""
+    annotations: {}
+    # Empty means <release name>-fe-ingress-tls.
+    tlsSecretName: ""
+    # More paths on the frontend's host, matched before its catch-all "/", for serving the
+    # API or Keycloak on the same host:
+    # - path: /auth
+    #   serviceName: <release name>-keycloak-service
+    #   servicePort: 8080
+    extraPaths: []
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
 postgresql:
-  enabled: true # Set to true to deploy PostgreSQL alongside the application
+  # false to use a database outside the release; then set be.config.dbUrl and be.secrets.
+  enabled: true
   image:
     repository: postgres
-    tag: "15-alpine" # Specify desired PostgreSQL version
+    tag: "15-alpine"
   auth:
     username: prognose_user
-    password: <db_password> # Set a secure password for the PostgreSQL user
-    database: prognosedb # Default database name
+    password: ""
+    database: prognosedb
+  # More databases created next to the main one, such as the one the bundled Keycloak uses.
+  # Only on first start, when the data directory is empty.
+  extraDatabases: []
   persistence:
     enabled: true
-    storageClass: "" # Empty uses the cluster default; set it if your cluster has no default
-    size: 8Gi # Default PVC size
-  resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 1000m
-  #   memory: 512Mi
-  # requests:
-  #   cpu: 500m
-  #   memory: 1Gi
+    # Empty uses the cluster's default storage class.
+    storageClass: ""
+    size: 8Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+# A Keycloak of the release's own, for a self-contained deployment such as a demo. A normal
+# deployment uses an existing one and leaves this off.
+keycloak:
+  enabled: false
+  image:
+    repository: quay.io/keycloak/keycloak
+    tag: "24.0.1"
+  auth:
+    adminUser: admin
+    adminPassword: ""
+  # Its database, inside the release's Postgres. Add the same name to postgresql.extraDatabases.
+  database: keycloak
+  # The path it is served on, so it can share a host with the frontend and the API.
+  httpRelativePath: /auth
+  realmImport:
+    # A ConfigMap of realm JSON files imported on first start. Empty imports nothing.
+    existingConfigMap: ""
+  ingress:
+    # Leave off when the frontend's host serves httpRelativePath through fe.ingress.extraPaths.
+    enabled: false
+    host: prognose.example.com
+    className: ""
+    clusterIssuer: ""
+    tlsSecretName: ""
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+# Provisioners deployed with the release. See provisioners/*/README.md for what each does.
+provisioners:
+  metal3:
+    enabled: false
+    image:
+      repository: docker.io/prognosepolito/prognose-provisioner-metal3
+      tag: "2.0.0"
+      pullPolicy: IfNotPresent
+    webhookSecret: ""
+    # The namespace holding the BareMetalHosts. The provisioner gets a Role there and nowhere
+    # else. Empty means the release's namespace.
+    hostNamespace: ""
+    resourceType: Server
+    # name: the host has the resource's name. label: the host carries hostLabel=<resource name>.
+    hostSelection: name
+    hostLabel: prognose.io/resource
+    cloudInitUser: prognose
+    # A cloud-config to start from, kept in a Secret. The booker's user is added to its users.
+    cloudConfig: ""
+    # On a cluster whose Metal3 operator also runs real machines, a test deployment turns
+    # both on: it then only writes paused hosts, which the operator leaves alone.
+    requirePausedHosts: false
+    createMissingHosts: false
+    dryRun: false
+    provisioningTimeout: 600
+    # Where it reports back, such as http://<release>-be-service:8080/api/webhooks/log.
+    # Empty sends nothing back.
+    webhookLogEndpoint: ""
+    notificationEndpoint: ""
+    logLevel: INFO
+    resources:
+      requests:
+        cpu: 20m
+        memory: 96Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+  ciscoSwitchPort:
+    enabled: false
+    image:
+      repository: docker.io/prognosepolito/prognose-provisioner-cisco-switch-port
+      tag: "2.0.0"
+      pullPolicy: IfNotPresent
+    webhookSecret: ""
+    resourceType: Switch Port
+    defaultVlan: 100
+    vlanNamePrefix: prognose
+    # Logs the commands it would send and opens no connection; needs no switch settings.
+    dryRun: false
+    switch:
+      host: ""
+      username: ""
+      password: ""
+      deviceType: cisco_ios
+      port: 22
+      timeout: 30
+    webhookLogEndpoint: ""
+    notificationEndpoint: ""
+    logLevel: INFO
+    resources:
+      requests:
+        cpu: 20m
+        memory: 96Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+
+# Refuses every connection to and from this release's pods except those it needs: between its
+# own pods, from the ingress controller, DNS, and addresses outside the private ranges, such
+# as a Keycloak or a provisioner reached by a public address.
+networkPolicy:
+  enabled: false
+  ingressControllerNamespaces: []
+  dnsNamespace: kube-system
+  privateRanges:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - 169.254.0.0/16
+  # More egress rules, in NetworkPolicy form.
+  extraEgress: []

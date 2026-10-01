@@ -1,0 +1,22 @@
+# Self-contained, with its own Keycloak and a network policy, as a demo is deployed.
+be:
+  config:
+    keycloakAuthServerUrl: http://demo-keycloak-service:8080/auth
+    keycloakRealm: resource-management
+    keycloakClientId: reservation-backend
+  secrets: {keycloakClientSecret: not-a-real-secret}
+  ingress: {host: demo.example.org, className: nginx-external, clusterIssuer: letsencrypt-production}
+fe:
+  config: {keycloakClientId: resource-management-app, keycloakUrl: https://demo.example.org/auth, serverLogin: root}
+  ingress:
+    host: demo.example.org
+    className: nginx-external
+    clusterIssuer: letsencrypt-production
+    extraPaths: [{path: /auth, serviceName: demo-keycloak-service, servicePort: 8080}]
+postgresql: {auth: {password: not-a-real-secret}, extraDatabases: [keycloak]}
+keycloak:
+  enabled: true
+  auth: {adminPassword: not-a-real-secret}
+  realmImport: {existingConfigMap: demo-realm}
+  ingress: {host: demo.example.org}
+networkPolicy: {enabled: true, ingressControllerNamespaces: [ingress-nginx-external]}

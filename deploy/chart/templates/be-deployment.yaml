@@ -1,3 +1,4 @@
+{{- if .Values.be.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,10 +14,17 @@ spec:
     metadata:
       labels:
         {{- include "prognose.selectorLabels" (dict "context" . "component" "backend") | nindent 8 }}
+      annotations:
+        # The settings are read once, at startup, so a change to them has to restart the pod.
+        checksum/config: {{ include (print $.Template.BasePath "/be-configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/be-secret.yaml") . | sha256sum }}
+        checksum/provisioners: {{ include (print $.Template.BasePath "/be-provisioners-configmap.yaml") . | sha256sum }}
     spec:
+      {{- include "prognose.imagePullSecrets" . | nindent 6 }}
       containers:
         - name: backend
           image: "{{ .Values.be.image.repository }}:{{ .Values.be.image.tag }}"
+          imagePullPolicy: {{ .Values.be.image.pullPolicy }}
           ports:
             - containerPort: {{ .Values.be.containerPort }}
           readinessProbe:
@@ -40,5 +48,18 @@ spec:
                 name: {{ .Release.Name }}-be-config
             - secretRef:
                 name: {{ .Release.Name }}-be-secret
+          {{- if .Values.be.staticProvisioners }}
+          volumeMounts:
+            - name: provisioners
+              mountPath: /etc/prognose
+              readOnly: true
+          {{- end }}
           resources:
             {{- toYaml .Values.be.resources | nindent 12 }}
+      {{- if .Values.be.staticProvisioners }}
+      volumes:
+        - name: provisioners
+          configMap:
+            name: {{ .Release.Name }}-be-provisioners
+      {{- end }}
+{{- end }}

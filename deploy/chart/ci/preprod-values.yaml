@@ -1,0 +1,25 @@
+# Reading another deployment's database, in observe mode, with its own provisioners.
+be:
+  config:
+    dbUrl: jdbc:postgresql://prognose-postgres-service.prognose.svc.cluster.local:5432/prognosedb?pool_max_conns=4
+    dbApplicationName: prognose-preprod
+    runMigrations: false
+    eventProcessorMode: observe
+    keycloakAuthServerUrl: https://auth.example.org/
+    keycloakRealm: prognose
+    keycloakClientId: prognose-preprod
+    frontendAppUrl: https://preprod.example.org/
+  secrets: {dbUser: prognose_preprod, dbPassword: not-a-real-secret, keycloakClientSecret: not-a-real-secret}
+  staticProvisioners:
+    - {id: 1, name: metal3, provisioner: metal3, eventTypes: [EVENT_START, EVENT_END, EVENT_DELETED], resourceTypes: [Server]}
+    - {id: 2, name: cisco-switch-port, provisioner: ciscoSwitchPort, eventTypes: [EVENT_START, EVENT_END, EVENT_DELETED], resourceTypes: [Switch Port]}
+  ingress: {enabled: false, host: preprod.example.org}
+postgresql: {enabled: false}
+fe:
+  config: {keycloakClientId: prognose-fe, apiUrl: https://preprod.example.org/api}
+  ingress:
+    host: preprod.example.org
+    extraPaths: [{path: /api, serviceName: prognose-be-proxy, servicePort: 8080}]
+provisioners:
+  metal3: {enabled: true, webhookSecret: not-a-real-secret-1, hostNamespace: preprod-hosts, requirePausedHosts: true, createMissingHosts: true}
+  ciscoSwitchPort: {enabled: true, webhookSecret: not-a-real-secret-2, dryRun: true}

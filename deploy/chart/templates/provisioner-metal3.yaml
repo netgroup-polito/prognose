@@ -1,0 +1,149 @@
+{{- with .Values.provisioners.metal3 }}
+{{- if .enabled }}
+{{- $name := printf "%s-provisioner-metal3" $.Release.Name }}
+{{- $hosts := .hostNamespace | default $.Release.Namespace }}
+{{- $labels := include "prognose.labels" (dict "context" $ "component" "provisioner-metal3") }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+---
+# Only in the namespace holding the hosts, never cluster-wide: the Metal3 operator acts on
+# every BareMetalHost it can see, so what this provisioner may write is what it may power on.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $hosts }}
+  labels:
+    {{- $labels | nindent 4 }}
+rules:
+  - apiGroups: ["metal3.io"]
+    resources: ["baremetalhosts"]
+    verbs: ["get", "list", "patch"{{ if .createMissingHosts }}, "create"{{ end }}]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $hosts }}
+  labels:
+    {{- $labels | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $.Release.Namespace }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+type: Opaque
+data:
+  WEBHOOK_SECRET: {{ .webhookSecret | required "provisioners.metal3.webhookSecret is required" | b64enc | quote }}
+  {{- with .cloudConfig }}
+  cloud-config.yaml: {{ . | b64enc | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "prognose.selectorLabels" (dict "context" $ "component" "provisioner-metal3") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "prognose.selectorLabels" (dict "context" $ "component" "provisioner-metal3") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "prognose.selectorLabels" (dict "context" $ "component" "provisioner-metal3") | nindent 8 }}
+      annotations:
+        checksum/settings: {{ toJson . | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- include "prognose.imagePullSecrets" $ | nindent 6 }}
+      containers:
+        - name: provisioner
+          image: "{{ .image.repository }}:{{ .image.tag }}"
+          imagePullPolicy: {{ .image.pullPolicy }}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: WEBHOOK_SECRET
+            - { name: K8S_NAMESPACE, value: {{ $hosts | quote }} }
+            - { name: RESOURCE_TYPE, value: {{ .resourceType | quote }} }
+            - { name: HOST_SELECTION, value: {{ .hostSelection | quote }} }
+            - { name: HOST_LABEL, value: {{ .hostLabel | quote }} }
+            - { name: CLOUD_INIT_USER, value: {{ .cloudInitUser | quote }} }
+            - { name: REQUIRE_PAUSED_HOSTS, value: {{ .requirePausedHosts | quote }} }
+            - { name: CREATE_MISSING_HOSTS, value: {{ .createMissingHosts | quote }} }
+            - { name: DRY_RUN, value: {{ .dryRun | quote }} }
+            - { name: PROVISIONING_TIMEOUT, value: {{ .provisioningTimeout | quote }} }
+            - { name: LOG_LEVEL, value: {{ .logLevel | quote }} }
+            {{- with .webhookLogEndpoint }}
+            - { name: WEBHOOK_LOG_ENDPOINT, value: {{ . | quote }} }
+            {{- end }}
+            {{- with .notificationEndpoint }}
+            - { name: NOTIFICATION_ENDPOINT, value: {{ . | quote }} }
+            {{- end }}
+            {{- if .cloudConfig }}
+            - { name: CLOUD_CONFIG_FILE, value: /etc/provisioner/cloud-config.yaml }
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+          {{- if .cloudConfig }}
+          volumeMounts:
+            - name: cloud-config
+              mountPath: /etc/provisioner
+              readOnly: true
+          {{- end }}
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+      {{- if .cloudConfig }}
+      volumes:
+        - name: cloud-config
+          secret:
+            secretName: {{ $name }}
+            items:
+              - key: cloud-config.yaml
+                path: cloud-config.yaml
+      {{- end }}
+{{- end }}
+{{- end }}

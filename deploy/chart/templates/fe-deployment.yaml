@@ -1,3 +1,4 @@
+{{- if .Values.fe.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,10 +14,14 @@ spec:
     metadata:
       labels:
         {{- include "prognose.selectorLabels" (dict "context" . "component" "frontend") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/fe-configmap.yaml") . | sha256sum }}
     spec:
+      {{- include "prognose.imagePullSecrets" . | nindent 6 }}
       containers:
         - name: fe
           image: "{{ .Values.fe.image.repository }}:{{ .Values.fe.image.tag }}"
+          imagePullPolicy: {{ .Values.fe.image.pullPolicy }}
           ports:
             - containerPort: 80
           envFrom:
@@ -24,3 +29,4 @@ spec:
                 name: {{ .Release.Name }}-fe-config
           resources:
             {{- toYaml .Values.fe.resources | nindent 12 }}
+{{- end }}

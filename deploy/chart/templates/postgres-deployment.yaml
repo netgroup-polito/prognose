@@ -28,15 +28,27 @@ spec:
           env:
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+            {{- if .Values.postgresql.extraDatabases }}
+            - name: POSTGRES_MULTIPLE_DATABASES
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ .Release.Name }}-postgres-init
+                  key: POSTGRES_MULTIPLE_DATABASES
+            {{- end }}
           ports:
             - name: postgresql
               containerPort: 5432
               protocol: TCP
-          {{- if .Values.postgresql.persistence.enabled }}
           volumeMounts:
+            {{- if .Values.postgresql.persistence.enabled }}
             - name: postgres-data
               mountPath: /var/lib/postgresql/data
-          {{- end }}
+            {{- end }}
+            {{- if .Values.postgresql.extraDatabases }}
+            - name: postgres-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            {{- end }}
           # Add readiness and liveness probes
           readinessProbe:
             exec:
@@ -58,10 +70,19 @@ spec:
             timeoutSeconds: 5
           resources:
             {{- toYaml .Values.postgresql.resources | nindent 12 }}
-      {{- if .Values.postgresql.persistence.enabled }}
       volumes:
+        {{- if .Values.postgresql.persistence.enabled }}
         - name: postgres-data
           persistentVolumeClaim:
             claimName: {{ .Release.Name }}-postgres-pvc
-      {{- end }}
+        {{- end }}
+        {{- if .Values.postgresql.extraDatabases }}
+        - name: postgres-init
+          configMap:
+            name: {{ .Release.Name }}-postgres-init
+            items:
+              - key: create-multiple-databases.sh
+                path: create-multiple-databases.sh
+            defaultMode: 0755
+        {{- end }}
 {{- end }}

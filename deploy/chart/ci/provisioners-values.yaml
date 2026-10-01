@@ -1,0 +1,12 @@
+# Both provisioners with real settings, and a provisioner the chart does not deploy.
+be:
+  secrets: {keycloakClientSecret: not-a-real-secret}
+  staticProvisioners:
+    - {id: 7, name: elsewhere, url: "https://provisioner.example.org/webhook", secret: not-a-real-secret-3, sites: [lab]}
+postgresql: {auth: {password: not-a-real-secret}}
+provisioners:
+  metal3: {enabled: true, webhookSecret: not-a-real-secret, cloudConfig: "users:\n  - name: operator\n"}
+  ciscoSwitchPort:
+    enabled: true
+    webhookSecret: not-a-real-secret
+    switch: {host: switch.example.org, username: prognose, password: not-a-real-secret}
