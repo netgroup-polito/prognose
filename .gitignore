@@ -22,9 +22,6 @@ test-results/
 tests/e2e/keycloak/import/
 tests/e2e/kubernetes/hosts.generated.yaml
 
-# Written and removed by backend/parity/seed-both.sh; left behind by an aborted run
-backend/parity/seeded.sql
-
 # Go
 *.test
 *.out
