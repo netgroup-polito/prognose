@@ -202,7 +202,7 @@ jobs:
       # The namespace is written out rather than taken from the secret: it keeps the logs
       # readable, since a secret would be masked. A fork changes this one line.
       - id: naming
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: docker.io/prognosepolito/${{ matrix.image }}
           flavor: latest=false
