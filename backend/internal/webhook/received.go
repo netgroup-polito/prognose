@@ -140,7 +140,7 @@ func (feature *Feature) signatureHolds(requestContext context.Context, workspace
 		return false
 	}
 
-	return SignPayload(payload, secret) == signature
+	return SignatureMatches(payload, secret, signature)
 }
 
 // missingMember names the first member the Java service insists on and did not get.

@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // The number a lock is taken under. Any constant would do; it only has to be the same in
@@ -44,7 +46,7 @@ type appliedMigration struct {
 //
 // Migrations run one transaction each, so a failure leaves the ones before it applied and the
 // one that failed not applied at all.
-func Migrate(startupContext context.Context, pool Pool, files fs.FS, logger *slog.Logger) (int, error) {
+func Migrate(startupContext context.Context, pool *pgxpool.Pool, files fs.FS, logger *slog.Logger) (int, error) {
 	planned, err := readMigrations(files)
 	if err != nil {
 		return 0, err
@@ -52,6 +54,25 @@ func Migrate(startupContext context.Context, pool Pool, files fs.FS, logger *slo
 	if len(planned) == 0 {
 		return 0, fmt.Errorf("no migrations were found to apply")
 	}
+
+	// An advisory lock belongs to the connection that took it. Taken through the pool, the
+	// lock and the unlock can land on different connections: the unlock then does nothing, and
+	// the lock stays held by an idle pooled connection until the process exits, so a second
+	// replica waits at startup for as long as the first one runs. Everything below therefore
+	// runs on this one connection.
+	connection, err := pool.Acquire(startupContext)
+	if err != nil {
+		return 0, fmt.Errorf("could not reserve a connection for migrating: %w", err)
+	}
+	defer connection.Release()
+
+	return migrateOn(startupContext, connection, planned, logger)
+}
+
+// migrateOn does the work of Migrate on the one connection it was given, which is what pool
+// is in here: every statement, the lock included, goes over it.
+func migrateOn(startupContext context.Context, pool Pool, planned []migrationFile,
+	logger *slog.Logger) (int, error) {
 
 	// Held for the whole run, so a second replica starting at the same moment waits rather
 	// than applying the same file twice.

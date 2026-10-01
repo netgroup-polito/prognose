@@ -414,6 +414,13 @@ func SignPayload(payload string, secret string) string {
 	return base64.StdEncoding.EncodeToString(signer.Sum(nil))
 }
 
+// SignatureMatches reports whether a signature is the one SignPayload gives for this payload
+// and secret. The comparison takes the same time wherever the two first differ, so a caller
+// cannot find a valid signature a byte at a time by timing the refusals.
+func SignatureMatches(payload string, secret string, signature string) bool {
+	return hmac.Equal([]byte(SignPayload(payload, secret)), []byte(signature))
+}
+
 func readRequest(responseWriter http.ResponseWriter, request *http.Request,
 	javaSignature string) (Request, bool) {
 

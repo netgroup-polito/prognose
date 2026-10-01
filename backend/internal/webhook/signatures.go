@@ -42,5 +42,5 @@ func (signatures *Signatures) SignatureHolds(callContext context.Context, webhoo
 		return false
 	}
 
-	return SignPayload(payload, secret) == signature
+	return SignatureMatches(payload, secret, signature)
 }

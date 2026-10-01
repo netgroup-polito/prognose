@@ -4,8 +4,12 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/url"
 	"os"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // These run against a real Postgres, because the thing worth proving cannot be proved against
@@ -17,7 +21,7 @@ import (
 //
 // Skipped when TEST_DATABASE_URL is unset, so an ordinary `go test ./...` does not need Docker.
 
-func connectForTest(t *testing.T) (Pool, context.Context) {
+func connectForTest(t *testing.T) (*pgxpool.Pool, context.Context) {
 	t.Helper()
 
 	address := os.Getenv("TEST_DATABASE_URL")
@@ -26,7 +30,7 @@ func connectForTest(t *testing.T) (Pool, context.Context) {
 	}
 
 	testContext := context.Background()
-	pool, err := Connect(testContext, address)
+	pool, err := Connect(testContext, ownDatabase(t, address, "migrate_test"))
 	if err != nil {
 		t.Fatalf("could not connect: %v", err)
 	}
@@ -38,6 +42,37 @@ func connectForTest(t *testing.T) (Pool, context.Context) {
 	}
 
 	return pool, testContext
+}
+
+// ownDatabase returns the address of a database of this package's own on the same server,
+// creating it if need be. Each test resets the schema of the database it uses, and go test
+// runs packages in parallel, so two packages sharing one would reset each other's.
+func ownDatabase(t *testing.T, address string, name string) string {
+	t.Helper()
+
+	server, err := Connect(context.Background(), address)
+	if err != nil {
+		t.Fatalf("could not connect: %v", err)
+	}
+	defer server.Close()
+
+	var exists bool
+	if err := server.QueryRow(context.Background(),
+		`SELECT count(*) > 0 FROM pg_database WHERE datname = $1`, name).Scan(&exists); err != nil {
+		t.Fatal(err)
+	}
+	if !exists {
+		if _, err := server.Exec(context.Background(), `CREATE DATABASE `+name); err != nil {
+			t.Fatalf("could not create the database %s: %v", name, err)
+		}
+	}
+
+	parsed, err := url.Parse(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed.Path = "/" + name
+	return parsed.String()
 }
 
 func quietLogger() *slog.Logger {
@@ -177,5 +212,72 @@ func TestDatabaseMigratingTwiceChangesNothingTheSecondTime(t *testing.T) {
 	}
 	if applied != 0 {
 		t.Errorf("applied %d migrations on the second run, want 0", applied)
+	}
+}
+
+func TestDatabaseTwoMigratorsAtOnceBothFinishAndLeaveNoLock(t *testing.T) {
+	first, testContext := connectForTest(t)
+
+	second, err := Connect(testContext, ownDatabase(t, os.Getenv("TEST_DATABASE_URL"), "migrate_test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(second.Close)
+
+	// Two replicas starting together. Each has its own pool, as two processes would.
+	waitContext, stopWaiting := context.WithTimeout(testContext, 30*time.Second)
+	defer stopWaiting()
+
+	type outcome struct {
+		applied int
+		err     error
+	}
+	outcomes := make(chan outcome, 2)
+	for _, pool := range []*pgxpool.Pool{first, second} {
+		go func() {
+			applied, err := Migrate(waitContext, pool, os.DirFS("../../../migrations"), quietLogger())
+			outcomes <- outcome{applied, err}
+		}()
+	}
+
+	total := 0
+	for range 2 {
+		finished := <-outcomes
+		if finished.err != nil {
+			t.Fatalf("a migrator failed: %v", finished.err)
+		}
+		total += finished.applied
+	}
+	if total != 1 {
+		t.Errorf("the two migrators applied %d migrations between them, want 1", total)
+	}
+
+	// An advisory lock belongs to the connection that took it. Taken and released through a
+	// pool, the unlock can land on another connection and do nothing, leaving the lock with an
+	// idle connection and a third replica waiting at startup until the first process exits.
+	// pgxpool usually hands back the connection it was just given, so the old code rarely did
+	// this; the check is here so that nothing reintroduces it.
+	var held int
+	if err := first.QueryRow(testContext,
+		`SELECT count(*) FROM pg_locks
+		  WHERE locktype = 'advisory' AND objid = $1
+		    AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+		migrationLockKey).Scan(&held); err != nil {
+		t.Fatal(err)
+	}
+	if held != 0 {
+		t.Errorf("the migration lock is still held by %d connection(s) after both finished", held)
+	}
+
+	third, err := Connect(testContext, ownDatabase(t, os.Getenv("TEST_DATABASE_URL"), "migrate_test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(third.Close)
+
+	thirdContext, stopThird := context.WithTimeout(testContext, 5*time.Second)
+	defer stopThird()
+	if _, err := Migrate(thirdContext, third, os.DirFS("../../../migrations"), quietLogger()); err != nil {
+		t.Fatalf("a third migrator could not run after the first two: %v", err)
 	}
 }

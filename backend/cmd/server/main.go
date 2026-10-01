@@ -53,7 +53,12 @@ func run() error {
 	startupContext, cancelStartup := context.WithTimeout(context.Background(), startupTimeout)
 	defer cancelStartup()
 
-	databasePool, err := postgres.Connect(startupContext, settings.DatabaseConnectionString())
+	connectionString, err := settings.DatabaseConnectionString()
+	if err != nil {
+		return err
+	}
+
+	databasePool, err := postgres.Connect(startupContext, connectionString)
 	if err != nil {
 		return err
 	}
