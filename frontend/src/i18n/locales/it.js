@@ -1,6 +1,6 @@
 const it = {
     appHeader: {
-      title: "Controllo Accesso Risorse Cloud",
+      title: "Prognose",
       profile: "Profilo",
       administration: "Amministrazione",
       logout: "Logout",
@@ -12,10 +12,8 @@ const it = {
       roleUser: "Utente"
     },
     footer: {
-      title: "Controllo Accesso Risorse Cloud",
-      developedBy: "Sviluppato da",
-      privacyPolicy: "Privacy Policy",
-      termsOfService: "Termini di Servizio",
+      copyrightHolder: "Politecnico di Torino",
+      project: "Progetto Prognose",
       systemInfo: "Informazioni sul sistema"
     },
     sidebar: {

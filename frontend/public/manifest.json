@@ -1,11 +1,11 @@
 {
-  "short_name": "Cloud Resource Access Control",
-  "name": "Cloud Resource Access Control",
+  "short_name": "Prognose",
+  "name": "Prognose",
   "icons": [
     {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     },
     {
       "src": "logo192.png",

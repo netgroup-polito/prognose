@@ -1,6 +1,6 @@
 const en = {
     appHeader: {
-      title: "Cloud Resource Access Control",
+      title: "Prognose",
       profile: "Profile",
       administration: "Administration",
       logout: "Logout",
@@ -12,10 +12,8 @@ const en = {
       roleUser: "User"
     },
     footer: {
-      title: "Cloud Resource Access Control",
-      developedBy: "Developed by",
-      privacyPolicy: "Privacy Policy",
-      termsOfService: "Terms of Service",
+      copyrightHolder: "Politecnico di Torino",
+      project: "Prognose project",
       systemInfo: "System Information"
     },
     sidebar: {
