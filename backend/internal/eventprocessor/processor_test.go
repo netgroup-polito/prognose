@@ -24,7 +24,7 @@ func TestTheStartWindowLooksForwardOnly(t *testing.T) {
 		{"starting in six minutes", now.Add(6 * time.Minute), false},
 		// The defect: the window starts at now, so a booking created after its own start
 		// time has passed is never announced, silently and for ever. Fixing it means moving
-		// this bound backwards, which is backend-next-steps.md section 6.
+		// this bound backwards.
 		{"started a second ago", now.Add(-time.Second), false},
 	}
 

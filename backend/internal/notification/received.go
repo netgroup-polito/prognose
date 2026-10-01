@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -72,6 +73,16 @@ func (feature *Feature) receiveNotification(responseWriter http.ResponseWriter, 
 	if !feature.people.PersonExists(request.Context(), *asked.UserID) {
 		_ = wire.WriteJSON(responseWriter, http.StatusInternalServerError, wire.NewAPIResponse(false,
 			"An error occurred while processing the webhook notification"))
+		return
+	}
+
+	if feature.callbacksOnlyLogged {
+		feature.logger.Info("a provisioner asked for a notification, which observe mode does not write",
+			slog.String("webhook.id", *asked.WebhookID), slog.String("user.id", *asked.UserID),
+			slog.String("notification.type", knownKindOr(kind, "INFO")),
+			slog.String("notification.message", *asked.Message))
+		_ = wire.WriteJSON(responseWriter, http.StatusAccepted, wire.NewAPIResponse(true,
+			"Written to the service log; this deployment does not write notifications from provisioners"))
 		return
 	}
 

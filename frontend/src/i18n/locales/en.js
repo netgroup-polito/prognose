@@ -870,6 +870,10 @@ const en = {
       unableToDeleteWebhook: "Unable to delete webhook '{{name}}'",
       unableToLoadLogs: "Unable to load webhook logs",
       noWebhooksFound: "No webhooks found",
+      fixedByConfiguration: "These webhooks are set by this deployment's configuration and cannot be changed here. Their deliveries are written to the service log instead of the Logs tab.",
+      everySite: "Every site",
+      resourceTypes: "Resource types",
+      everyResourceType: "Every resource type",
       // Webhook logs
       filterByWebhook: "Filter by Webhook",
       allWebhooks: "All Webhooks",

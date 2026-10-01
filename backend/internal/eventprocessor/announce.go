@@ -15,9 +15,9 @@ import (
 // Nothing here reports failure upward, and that is deliberate rather than an oversight: the
 // Java service catches every exception per receiver and carries on, so the caller marks the
 // booking announced whatever happened. Changing it would be a behaviour change, and a welcome
-// one — see docs and backend-next-steps.md section 1 — but not part of this port.
+// one, but not part of this port.
 func (processor *Processor) announce(runContext context.Context, eventType string, booking Booking) {
-	receivers, err := processor.store.ReceiversFor(runContext, booking.ResourceID, eventType)
+	receivers, err := processor.receivers.For(runContext, booking, eventType)
 	if err != nil {
 		processor.logger.Error("could not look up who to tell about a booking",
 			"booking.id", booking.Identifier, "event.type", eventType,
@@ -65,7 +65,7 @@ func (processor *Processor) deliver(runContext context.Context, eventType string
 		request.Header.Set("X-Webhook-Signature", webhook.SignPayload(string(body), *receiver.Secret))
 	}
 
-	response, err := processor.receivers.Do(request)
+	response, err := processor.client.Do(request)
 	if err != nil {
 		// Swallowed, as in Java. The booking is still about to be marked announced.
 		processor.logger.Error("a delivery never arrived",

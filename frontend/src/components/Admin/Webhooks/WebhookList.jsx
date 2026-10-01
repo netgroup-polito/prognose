@@ -5,11 +5,13 @@ import { IconLink, IconPencil, IconPlayerPlay, IconTrash } from '@tabler/icons-r
 import { deleteWebhook, testWebhook, updateWebhook } from '../../../services/webhookService';
 import { getEventTypeName } from '../../../models/webhook';
 import useApiError from '../../../hooks/useApiError';
+import { useSite } from '../../../context/SiteContext';
 import classes from '../Admin.module.css';
 
 const WebhookList = ({ webhooks, onEdit, onSave, onDeleted, onShowNotification }) => {
   const { t } = useTranslation();
   const { withErrorHandling } = useApiError();
+  const { sites } = useSite();
   const [webhookToDelete, setWebhookToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [testingWebhookId, setTestingWebhookId] = useState(null);
@@ -69,6 +71,16 @@ const WebhookList = ({ webhooks, onEdit, onSave, onDeleted, onShowNotification }
     }
   };
 
+  const siteNameOf = (siteId) => sites?.find((site) => site.id === siteId)?.name || siteId;
+
+  const describeSites = (webhook) => {
+    if (!webhook.readOnly) return webhook.siteName || webhook.siteId;
+    if (!webhook.siteIds?.length) return t('webhooks.everySite');
+    return webhook.siteIds.map(siteNameOf).join(', ');
+  };
+
+  const eventTypesOf = (webhook) => webhook.eventTypes ?? [webhook.eventType];
+
   if (webhooks.length === 0) {
     return (
       <Text c="dimmed" ta="center" py="xl">
@@ -88,17 +100,18 @@ const WebhookList = ({ webhooks, onEdit, onSave, onDeleted, onShowNotification }
                 <Text fw={600} size="lg" truncate="end">
                   {webhook.name}
                 </Text>
-                {togglingWebhookId === webhook.id ? (
-                  <Loader size="xs" />
-                ) : (
-                  <Tooltip label={enabledLabel}>
-                    <Switch
-                      checked={webhook.enabled}
-                      aria-label={enabledLabel}
-                      onChange={() => handleToggleEnabled(webhook)}
-                    />
-                  </Tooltip>
-                )}
+                {!webhook.readOnly &&
+                  (togglingWebhookId === webhook.id ? (
+                    <Loader size="xs" />
+                  ) : (
+                    <Tooltip label={enabledLabel}>
+                      <Switch
+                        checked={webhook.enabled}
+                        aria-label={enabledLabel}
+                        onChange={() => handleToggleEnabled(webhook)}
+                      />
+                    </Tooltip>
+                  ))}
               </Group>
 
               <Group gap="xs" wrap="nowrap" mb="sm">
@@ -110,13 +123,25 @@ const WebhookList = ({ webhooks, onEdit, onSave, onDeleted, onShowNotification }
                 </Tooltip>
               </Group>
 
-              <Badge variant="light" mb="sm">
-                {getEventTypeName(webhook.eventType)}
-              </Badge>
+              <Group gap={6} mb="sm">
+                {eventTypesOf(webhook).map((eventType) => (
+                  <Badge key={eventType} variant="light">
+                    {getEventTypeName(eventType)}
+                  </Badge>
+                ))}
+              </Group>
 
               <Text size="xs" c="dimmed">
-                {t('webhooks.siteName')}: {webhook.siteName || webhook.siteId}
+                {t('webhooks.siteName')}: {describeSites(webhook)}
               </Text>
+              {webhook.readOnly && (
+                <Text size="xs" c="dimmed">
+                  {t('webhooks.resourceTypes')}:{' '}
+                  {webhook.resourceTypeNames?.length
+                    ? webhook.resourceTypeNames.join(', ')
+                    : t('webhooks.everyResourceType')}
+                </Text>
+              )}
 
               <Divider my="sm" />
 
@@ -131,21 +156,25 @@ const WebhookList = ({ webhooks, onEdit, onSave, onDeleted, onShowNotification }
                     <IconPlayerPlay size={18} />
                   </ActionIcon>
                 </Tooltip>
-                <Tooltip label={t('webhooks.editWebhook')}>
-                  <ActionIcon variant="subtle" aria-label={t('webhooks.editWebhook')} onClick={() => onEdit(webhook)}>
-                    <IconPencil size={18} />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={t('webhooks.deleteWebhook')}>
-                  <ActionIcon
-                    variant="subtle"
-                    color="red"
-                    aria-label={t('webhooks.deleteWebhook')}
-                    onClick={() => setWebhookToDelete(webhook)}
-                  >
-                    <IconTrash size={18} />
-                  </ActionIcon>
-                </Tooltip>
+                {!webhook.readOnly && (
+                  <>
+                    <Tooltip label={t('webhooks.editWebhook')}>
+                      <ActionIcon variant="subtle" aria-label={t('webhooks.editWebhook')} onClick={() => onEdit(webhook)}>
+                        <IconPencil size={18} />
+                      </ActionIcon>
+                    </Tooltip>
+                    <Tooltip label={t('webhooks.deleteWebhook')}>
+                      <ActionIcon
+                        variant="subtle"
+                        color="red"
+                        aria-label={t('webhooks.deleteWebhook')}
+                        onClick={() => setWebhookToDelete(webhook)}
+                      >
+                        <IconTrash size={18} />
+                      </ActionIcon>
+                    </Tooltip>
+                  </>
+                )}
               </Group>
             </Paper>
           );

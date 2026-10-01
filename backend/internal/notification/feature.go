@@ -106,6 +106,9 @@ type Feature struct {
 	signatures SignatureChecker
 	people     PersonChecker
 	logger     *slog.Logger
+
+	// Set in observe mode. See OnlyLogCallbacks.
+	callbacksOnlyLogged bool
 }
 
 // NewFeature builds the feature from what it reads and what it changes.
@@ -119,6 +122,14 @@ func NewFeature(store Reader, changes Transactor, signatures SignatureChecker,
 		people:     people,
 		logger:     logger,
 	}
+}
+
+// OnlyLogCallbacks makes the endpoint provisioners call to notify somebody check the call and
+// write it to the service's log, without adding a notification. It is for observe mode, where
+// the people are another deployment's: a test provisioner reporting that a machine is ready
+// would otherwise tell a real user about a machine that is not theirs.
+func (feature *Feature) OnlyLogCallbacks() {
+	feature.callbacksOnlyLogged = true
 }
 
 // Register mounts the notification routes. The fixed path comes before the one with a

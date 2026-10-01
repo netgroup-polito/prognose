@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Center, Loader, Tabs, Title } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { Alert, Button, Center, Loader, Tabs, Title } from '@mantine/core';
+import { IconLock, IconPlus } from '@tabler/icons-react';
 import { useSite } from '../../context/SiteContext';
-import { fetchWebhooks } from '../../services/webhookService';
+import { fetchWebhooks, fetchWebhookSource } from '../../services/webhookService';
 import useApiError from '../../hooks/useApiError';
 import WebhookList from './Webhooks/WebhookList';
 import WebhookForm from './Webhooks/WebhookForm';
@@ -18,11 +18,19 @@ const WEBHOOK_TABS = {
 
 const BAD_REQUEST_STATUS = 400;
 
+const FIXED_BY_CONFIGURATION = 'file';
+
+const servesSite = (webhook, siteId) => {
+  if (!webhook.readOnly) return webhook.siteId === siteId;
+  return !webhook.siteIds?.length || webhook.siteIds.includes(siteId);
+};
+
 const WebhookManagement = () => {
   const { t } = useTranslation();
   const { withErrorHandling } = useApiError();
   const { currentSite, STARTER_SITE } = useSite();
   const [webhooks, setWebhooks] = useState([]);
+  const [isFixedByConfiguration, setIsFixedByConfiguration] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [currentTab, setCurrentTab] = useState(WEBHOOK_TABS.CONFIGURATIONS);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -36,7 +44,9 @@ const WebhookManagement = () => {
       try {
         await withErrorHandling(
           async () => {
-            setWebhooks(await fetchWebhooks());
+            const [loadedWebhooks, source] = await Promise.all([fetchWebhooks(), fetchWebhookSource()]);
+            setWebhooks(loadedWebhooks);
+            setIsFixedByConfiguration(source?.source === FIXED_BY_CONFIGURATION);
           },
           { errorMessage: t('webhooks.unableToLoadWebhooks'), showError: true }
         );
@@ -50,7 +60,7 @@ const WebhookManagement = () => {
   const visibleWebhooks = useMemo(() => {
     if (!webhooks) return [];
     if (!currentSite || currentSite === STARTER_SITE) return webhooks;
-    return webhooks.filter((webhook) => webhook.siteId === currentSite.id);
+    return webhooks.filter((webhook) => servesSite(webhook, currentSite.id));
   }, [webhooks, currentSite, STARTER_SITE]);
 
   const showNotification = (message, severity = 'success') => setNotification({ message, severity });
@@ -84,10 +94,18 @@ const WebhookManagement = () => {
         <Title order={2} size="h3">
           {t('webhooks.title')}
         </Title>
-        <Button leftSection={<IconPlus size={18} />} onClick={() => openForm(null)}>
-          {t('webhooks.addWebhook')}
-        </Button>
+        {!isFixedByConfiguration && (
+          <Button leftSection={<IconPlus size={18} />} onClick={() => openForm(null)}>
+            {t('webhooks.addWebhook')}
+          </Button>
+        )}
       </div>
+
+      {isFixedByConfiguration && (
+        <Alert variant="light" color="gray" icon={<IconLock size={18} />} mb="lg">
+          {t('webhooks.fixedByConfiguration')}
+        </Alert>
+      )}
 
       <Tabs value={currentTab} onChange={(tab) => tab && setCurrentTab(tab)} keepMounted={false}>
         <Tabs.List grow mb="lg">

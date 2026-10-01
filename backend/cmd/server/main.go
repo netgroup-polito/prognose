@@ -58,11 +58,23 @@ func run() error {
 		return err
 	}
 
+	// Read before connecting, so a mistake in the file is reported without touching the
+	// database at all.
+	var staticProvisioners *webhook.StaticProvisioners
+	if settings.ProvisionersFile != "" {
+		staticProvisioners, err = webhook.LoadStaticProvisioners(settings.ProvisionersFile, os.Getenv)
+		if err != nil {
+			return err
+		}
+	}
+
 	databasePool, err := postgres.Connect(startupContext, connectionString)
 	if err != nil {
 		return err
 	}
 	defer databasePool.Close()
+
+	logResolvedSettings(logger, settings, staticProvisioners, databasePool.Config().MaxConns)
 
 	// Before the check below, because on a fresh database there is nothing to check yet.
 	// Safe to run against a database that already has the schema: it recognises that case and
@@ -94,14 +106,23 @@ func run() error {
 		resource.NewDatabaseTransactor(databasePool, directory), directory, logger)
 	bookings := booking.NewFeature(booking.NewStore(databasePool),
 		booking.NewDatabaseTransactor(databasePool, directory), directory, logger)
-	webhookSignatures := webhook.NewSignatures(databasePool)
+	var webhookSignatures notification.SignatureChecker = webhook.NewSignatures(databasePool)
+	if staticProvisioners != nil {
+		webhookSignatures = staticProvisioners
+	}
 	notifications := notification.NewFeature(notification.NewStore(databasePool),
 		notification.NewDatabaseTransactor(databasePool), webhookSignatures, directory, logger)
+	if settings.AnnouncerMode == config.AnnounceWithoutWriting {
+		notifications.OnlyLogCallbacks()
+	}
 	isoImages := isoimage.NewFeature(isoimage.NewStore(databasePool),
 		isoimage.NewDatabaseTransactor(databasePool), directory, logger)
 	auditLogs := auditlog.NewFeature(auditlog.NewStore(databasePool), directory, logger)
 	webhooks := webhook.NewFeature(webhook.NewStore(databasePool),
 		webhook.NewDatabaseTransactor(databasePool), directory, logger)
+	if staticProvisioners != nil {
+		webhooks.UseStaticProvisioners(staticProvisioners)
+	}
 	people := identity.NewFeature(identity.FeatureParts{
 		Directory: directory,
 		Keys:      identity.NewKeyStore(databasePool),
@@ -133,8 +154,13 @@ func run() error {
 	// there is no longer a second service able to migrate the schema underneath this one.
 	announcements, stopAnnouncing := context.WithCancel(context.Background())
 	defer stopAnnouncing()
-	go eventprocessor.NewProcessor(databasePool, directory, logger,
-		settings.AnnounceInterval).Run(announcements)
+	if settings.AnnouncerMode != config.AnnounceNothing {
+		go eventprocessor.NewProcessor(databasePool, directory, logger, settings.AnnounceInterval,
+			eventprocessor.Options{
+				Observe: settings.AnnouncerMode == config.AnnounceWithoutWriting,
+				Static:  staticProvisioners,
+			}).Run(announcements)
+	}
 
 	server := &http.Server{
 		Addr:              fmt.Sprintf(":%d", settings.ServerPort),
@@ -168,4 +194,32 @@ func run() error {
 	defer cancelShutdown()
 
 	return server.Shutdown(shutdownContext)
+}
+
+// logResolvedSettings writes down what this process is about to do, so that the first lines of
+// its log answer whether it will migrate, announce, and to whom, without reading its
+// environment. Nothing secret is included.
+func logResolvedSettings(logger *slog.Logger, settings config.Settings,
+	static *webhook.StaticProvisioners, poolSize int32) {
+
+	provisionerSource, provisionerCount := "database", 0
+	if static != nil {
+		provisionerSource, provisionerCount = "file", len(static.All())
+	}
+
+	attributes := []any{
+		slog.Bool("db.migrations", settings.RunMigrations),
+		slog.Int("db.pool.max_connections", int(poolSize)),
+		slog.String("announcer.mode", string(settings.AnnouncerMode)),
+		slog.String("announcer.interval", settings.AnnounceInterval.String()),
+		slog.String("provisioners.source", provisionerSource),
+	}
+	if static != nil {
+		attributes = append(attributes, slog.Int("provisioners.count", provisionerCount))
+	}
+	if settings.DatabaseApplicationName != "" {
+		attributes = append(attributes, slog.String("db.application_name", settings.DatabaseApplicationName))
+	}
+
+	logger.Info("starting with these settings", attributes...)
 }

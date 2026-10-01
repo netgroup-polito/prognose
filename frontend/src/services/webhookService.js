@@ -10,6 +10,12 @@ import apiRequest from './apiCore';
 export const fetchWebhooks = () => apiRequest('/webhooks');
 
 /**
+ * Find out where this deployment's webhooks are defined
+ * @returns {Promise<{source: string}>} "database" when they can be managed here, "file" when the deployment's configuration fixes them
+ */
+export const fetchWebhookSource = () => apiRequest('/webhooks/source');
+
+/**
  * Get a webhook by ID
  * @param {number} id - Webhook ID
  * @returns {Promise<Object>} Webhook data

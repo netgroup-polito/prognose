@@ -50,6 +50,14 @@ type Response struct {
 	IncludeSubResources bool    `json:"includeSubResources"`
 	MaximumRetries      int     `json:"maxRetries"`
 	RetryDelaySeconds   int     `json:"retryDelaySeconds"`
+
+	// Set only for provisioners from PROVISIONERS_FILE, so a stored webhook is answered
+	// exactly as before. Those carry every event type, resource type and site they serve,
+	// and cannot be changed through the API.
+	ReadOnly          bool     `json:"readOnly,omitempty"`
+	EventTypes        []string `json:"eventTypes,omitempty"`
+	ResourceTypeNames []string `json:"resourceTypeNames,omitempty"`
+	SiteIDs           []string `json:"siteIds,omitempty"`
 }
 
 // Feature serves the webhook endpoints.
@@ -59,6 +67,9 @@ type Feature struct {
 	store     Reader
 	directory PeopleDirectory
 	logger    *slog.Logger
+
+	// Set when the provisioners come from a file. See UseStaticProvisioners.
+	static *StaticProvisioners
 }
 
 // NewFeature builds the feature from what it reads.
@@ -74,15 +85,31 @@ func NewFeature(store Reader, changes Transactor, directory PeopleDirectory, log
 
 // Register mounts the webhook routes.
 func (feature *Feature) Register(router web.Router) {
-	router.Get("/webhooks", feature.listConfigurations)
-	router.Get("/webhooks/logs", feature.listAccessibleLogs)
-	router.Get("/webhooks/{id}", feature.showConfiguration)
-	router.Get("/webhooks/{id}/logs", feature.listLogsOfWebhook)
-	router.Post("/webhooks", feature.createConfiguration)
-	router.Put("/webhooks/{id}", feature.updateConfiguration)
-	router.Delete("/webhooks/{id}", feature.deleteConfiguration)
-	router.Post("/webhooks/{id}/test", feature.testConfiguration)
-	router.Post("/webhooks/log", feature.receiveLog)
+	refuse := func(responseWriter http.ResponseWriter, _ *http.Request) {
+		feature.refuseStaticChange(responseWriter)
+	}
+
+	router.Get("/webhooks", feature.either(feature.listConfigurations, feature.listStatic))
+	router.Get("/webhooks/source", feature.showSource)
+	router.Get("/webhooks/logs", feature.either(feature.listAccessibleLogs, feature.listStaticAccessibleLogs))
+	router.Get("/webhooks/{id}", feature.either(feature.showConfiguration, feature.showStatic))
+	router.Get("/webhooks/{id}/logs", feature.either(feature.listLogsOfWebhook, feature.listStaticLogsOfWebhook))
+	router.Post("/webhooks", feature.either(feature.createConfiguration, refuse))
+	router.Put("/webhooks/{id}", feature.either(feature.updateConfiguration, refuse))
+	router.Delete("/webhooks/{id}", feature.either(feature.deleteConfiguration, refuse))
+	router.Post("/webhooks/{id}/test", feature.either(feature.testConfiguration, feature.testStatic))
+	router.Post("/webhooks/log", feature.either(feature.receiveLog, feature.receiveStaticLog))
+}
+
+// either serves a route from webhook_configs, or from PROVISIONERS_FILE when one is in use.
+func (feature *Feature) either(stored http.HandlerFunc, fromFile http.HandlerFunc) http.HandlerFunc {
+	return func(responseWriter http.ResponseWriter, request *http.Request) {
+		if feature.static != nil {
+			fromFile(responseWriter, request)
+			return
+		}
+		stored(responseWriter, request)
+	}
 }
 
 func (feature *Feature) listConfigurations(responseWriter http.ResponseWriter, request *http.Request) {

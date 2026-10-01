@@ -59,22 +59,29 @@ const bookingColumns = `
 	LEFT JOIN resource_types t ON t.id = r.type_id`
 
 // StartingBetween returns bookings that begin inside the window and have not been announced.
+// With includeAnnounced it also returns those that have, which is what observe mode needs:
+// on a database another announcer is working on, most bookings are marked within a minute
+// of entering the window.
 //
 // Both bounds are inclusive, as in the Java query. Note the lower bound: a booking whose start
 // is already in the past is never returned, so one created after its own start time is never
-// announced at all. That is reproduced here rather than corrected; backend-next-steps.md
-// section 6 asks for it to be fixed.
-func (store *Store) StartingBetween(callContext context.Context, from time.Time, until time.Time) ([]Booking, error) {
+// announced at all. That is reproduced here rather than corrected.
+func (store *Store) StartingBetween(callContext context.Context, from time.Time, until time.Time,
+	includeAnnounced bool) ([]Booking, error) {
+
 	return store.read(callContext, `SELECT `+bookingColumns+`
-		WHERE e.deleted = false AND e.start_notified_at IS NULL
-		  AND e.start_time >= $1 AND e.start_time <= $2`, from, until)
+		WHERE e.deleted = false AND ($3 OR e.start_notified_at IS NULL)
+		  AND e.start_time >= $1 AND e.start_time <= $2`, from, until, includeAnnounced)
 }
 
-// EndingBetween returns bookings that finished inside the window and have not been announced.
-func (store *Store) EndingBetween(callContext context.Context, from time.Time, until time.Time) ([]Booking, error) {
+// EndingBetween returns bookings that finished inside the window and have not been announced,
+// or, with includeAnnounced, whether or not they have.
+func (store *Store) EndingBetween(callContext context.Context, from time.Time, until time.Time,
+	includeAnnounced bool) ([]Booking, error) {
+
 	return store.read(callContext, `SELECT `+bookingColumns+`
-		WHERE e.deleted = false AND e.end_notified_at IS NULL
-		  AND e.end_time >= $1 AND e.end_time <= $2`, from, until)
+		WHERE e.deleted = false AND ($3 OR e.end_notified_at IS NULL)
+		  AND e.end_time >= $1 AND e.end_time <= $2`, from, until, includeAnnounced)
 }
 
 // Cancelled returns every booking the API has soft-deleted, with no time window and no flag.
