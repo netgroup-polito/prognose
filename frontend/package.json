@@ -19,8 +19,7 @@
     "react-dom": "^19.0.0",
     "react-i18next": "^14.0.5",
     "react-router-dom": "^7.3.0",
-    "recharts": "^2.15.1",
-    "web-vitals": "^2.1.4"
+    "recharts": "^2.15.1"
   },
   "scripts": {
     "start": "vite",

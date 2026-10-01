@@ -34,13 +34,10 @@ const Dashboard = () => {
     utilizationRate: 0
   });
 
-  // Carica i dati necessari per la dashboard
   useEffect(() => {
     const loadData = async () => {
       setIsLoading(true);
       try {
-        // Utilizziamo withErrorHandling per ogni chiamata API individuale
-        // in modo da gestire meglio gli errori parziali
         let filter = {}
         if(currentSite?.id){
           filter = {siteId: currentSite.id};
@@ -71,7 +68,6 @@ const Dashboard = () => {
           rethrowError: false
         }) || [];
         
-        // Processiamo i dati anche se alcune chiamate API hanno fallito
         const processedEvents = eventsData.map(event => ({
           ...event,
           start: new Date(event.start),
@@ -82,7 +78,6 @@ const Dashboard = () => {
         setResources(resourcesData);
         setResourceTypes(resourceTypesData);
         
-        // Calcola le statistiche
         calculateStats(processedEvents, resourcesData);
       } finally {
         setIsLoading(false);
@@ -92,7 +87,6 @@ const Dashboard = () => {
     loadData();
   }, [withErrorHandling, t, currentSite]);
 
-  // Calcola le statistiche principali
   const calculateStats = (eventsData, resourcesData) => {
     const now = new Date();
     
@@ -109,7 +103,6 @@ const Dashboard = () => {
       event => new Date(event.start) > now
     ).length;
     
-    // Tasso di utilizzo (percentuale di risorse attualmente in uso)
     const currentlyInUseCount = resourcesData.length > 0 ? 
       eventsData.filter(event => {
         const start = new Date(event.start);
@@ -128,7 +121,6 @@ const Dashboard = () => {
     });
   };
 
-  // Prepara i dati per il grafico delle prenotazioni per risorsa
   const getReservationsByResourceData = () => {
     const data = [];
     
@@ -145,11 +137,9 @@ const Dashboard = () => {
       });
     }
     
-    // Ordina per numero di prenotazioni (decrescente)
     return data.sort((a, b) => b.count - a.count).slice(0, 10);
   };
 
-  // Prepara i dati per il grafico dello stato delle risorse
   const getResourceStatusData = () => {
     const statusCounts = {
       [ResourceStatus.ACTIVE]: 0,
@@ -170,12 +160,10 @@ const Dashboard = () => {
     ];
   };
 
-  // Prepara i dati per il grafico del trend delle prenotazioni
   const getReservationTrendData = () => {
     const data = [];
     const today = moment();
     
-    // Crea un array con gli ultimi 6 mesi
     for (let i = 5; i >= 0; i--) {
       const monthDate = moment(today).subtract(i, 'months');
       const monthName = monthDate.format('MMM');
@@ -183,7 +171,6 @@ const Dashboard = () => {
       const startOfMonth = moment(monthDate).startOf('month');
       const endOfMonth = moment(monthDate).endOf('month');
       
-      // Conta le prenotazioni in questo mese
       const count = events.filter(event => {
         const eventDate = moment(event.start);
         return eventDate.isBetween(startOfMonth, endOfMonth, null, '[]');
@@ -199,17 +186,14 @@ const Dashboard = () => {
     return data;
   };
 
-  // Ottenere le prenotazioni imminenti
   const getUpcomingReservations = () => {
     const now = new Date();
     
-    // Filtra e ordina le prenotazioni future
     return events
       .filter(event => new Date(event.start) > now)
       .sort((a, b) => new Date(a.start) - new Date(b.start))
       .slice(0, 5)
       .map(event => {
-        // Trova il nome della risorsa
         const resource = resources.find(r => r.id === event.resourceId);
         return {
           ...event,

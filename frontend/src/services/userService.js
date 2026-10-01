@@ -31,7 +31,6 @@ export const fetchUser = (id) => apiRequest(`/users/${id}`);
  */
 export const fetchCurrentUser = () => apiRequest('/users/me');
 
-// --- NUOVI METODI WALLET (Gestione Multi-Chiave) ---
 
 /**
  * Get ALL SSH keys for the current user (Wallet)
@@ -81,7 +80,6 @@ export const createUser = (userData) => {
         roles: userData.roles || ['USER'],
         avatar: userData.avatar || '',
         siteId: userData.siteId || ''
-        // RIMOSSO: sshPublicKey non viene più inviato qui
     };
 
     return apiRequest('/users', 'POST', preparedData);
@@ -103,7 +101,6 @@ export const updateUser = (id, userData) => {
     if (userData.password) preparedData.password = userData.password;
     if (userData.roles) preparedData.roles = userData.roles;
     if (userData.avatar) preparedData.avatar = userData.avatar;
-    // RIMOSSO: sshPublicKey
 
     return apiRequest(`/users/${id}`, 'PUT', preparedData);
 };
@@ -122,7 +119,6 @@ export const updateProfile = (userData) => {
     if (userData.lastName) preparedData.lastName = userData.lastName;
     if (userData.password) preparedData.password = userData.password;
     if (userData.avatar) preparedData.avatar = userData.avatar;
-    // RIMOSSO: sshPublicKey
 
     return apiRequest('/users/me', 'PUT', preparedData);
 };

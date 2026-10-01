@@ -334,8 +334,8 @@ func (feature *Feature) cancel(requestContext context.Context, workspace Changin
 }
 
 // announceBooking notifies the administrators, which in practice notifies nobody: the role
-// the Java service looks for does not exist in the realm. See backend-next-steps.md
-// section 9; the call is kept so that the notifications table stays identical.
+// the Java service looks for does not exist in the realm. The call is kept so that the
+// notifications table stays identical; fixing it means looking for the roles that do exist.
 func (feature *Feature) announceBooking(requestContext context.Context, workspace Changing,
 	wanted Request, ownerID string, resource BookedResource) error {
 
@@ -429,7 +429,7 @@ func readRequest(responseWriter http.ResponseWriter, request *http.Request, java
 
 // writeChangeFailure maps a refused change to the status the Java controller answers with.
 // An unsupported request becomes a 500 because Java raises IllegalArgumentException for it,
-// which none of the controller's handlers catch; RECORDED-BEHAVIOUR.md records it.
+// which none of the controller's handlers catch.
 func (feature *Feature) writeChangeFailure(responseWriter http.ResponseWriter, failure error) {
 	var denied errDenied
 	var refused errRefused

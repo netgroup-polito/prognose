@@ -147,8 +147,8 @@ func (feature *Feature) createResource(responseWriter http.ResponseWriter, reque
 
 // updateResource checks the caller against the site named in the payload rather than the
 // site the resource is in, which is what the Java service does. A site administrator can
-// therefore move any resource in the deployment into their own site; the behaviour is
-// reproduced deliberately and backend-next-steps.md section 10 describes the fix.
+// therefore move any resource in the deployment into their own site. The behaviour is
+// reproduced deliberately; the fix is to check the site the resource is in as well.
 func (feature *Feature) updateResource(responseWriter http.ResponseWriter, request *http.Request) {
 	identifier, isNumber := web.IdentifierFromPath(responseWriter, request, "id")
 	if !isNumber {

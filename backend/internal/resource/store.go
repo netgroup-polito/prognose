@@ -76,7 +76,7 @@ func (store *Store) ListBySitesAndType(queryContext context.Context, siteIDs []s
 // that name as (site IN sites AND name LIKE …) OR specs LIKE … OR location LIKE …, because
 // AND binds tighter than OR, so the site restriction covers only the name. A resource in
 // another site is returned when its specifications or its location match. The defect is
-// reproduced on purpose and recorded in RECORDED-BEHAVIOUR.md.
+// reproduced on purpose.
 func (store *Store) Search(queryContext context.Context, siteIDs []string, query string) ([]Resource, error) {
 	pattern := "%" + query + "%"
 

@@ -30,21 +30,24 @@ Then open http://localhost:3000. Three users, all with password `password`:
 
 | | |
 |---|---|
-| `backend/` | The API, in Go. Also runs the scheduled work that provisions machines. |
+| `backend/` | The API, in Go. Also announces bookings that start, end or are cancelled to the provisioners. |
 | `frontend/` | The web interface, React and Vite. |
-| `contracts/` | The webhook payload a provisioning receiver has to accept. |
-| `examples/webhook-receiver/` | A worked example to copy when writing a receiver. |
-| `deploy/chart/` | Helm chart. |
+| `provisioners/metal3/` | Installs a machine for a booking, through a Metal³ `BareMetalHost`. |
+| `provisioners/cisco-switch-port/` | Puts a Cisco switch port on a booking's VLAN. |
+| `provisioners/example/` | A worked example to copy when writing a provisioner for something else. |
+| `contracts/` | The payload a provisioner has to accept. |
+| `deploy/chart/` | Helm chart, including the provisioners. |
 | `deploy/compose/` | The local stack. |
 | `tests/e2e/` | Runs everything together and checks it, without any hardware. |
-| `docs/` | Design notes and recorded behaviour. |
+| `docs/` | How releases are made. |
 
 ## Tests
 
 ```bash
-cd backend && go test ./...      # unit
-cd frontend && npm test          # unit
-./tests/e2e/run.sh               # the whole system, in Docker
+cd backend && go test ./...                         # unit
+cd frontend && npm test                             # unit
+cd provisioners/metal3 && pytest                    # unit, and the same for cisco-switch-port
+./tests/e2e/run.sh                                  # the whole system, in Docker
 ```
 
 `tests/e2e` starts every component, seeds it, drives the web interface in a real browser, and

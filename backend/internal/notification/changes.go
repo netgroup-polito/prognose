@@ -144,8 +144,9 @@ func (feature *Feature) deleteNotification(responseWriter http.ResponseWriter, r
 // sendNotification is unreachable. Spring guards it with @PreAuthorize, which reads the
 // SecurityContext, and this application never puts anything there: it reads the token off
 // the request itself. The check therefore fails for everybody, including a global
-// administrator with a valid token, and the answer is always the same 500. Measured on the
-// parity stack on 2026-09-19; backend-next-steps.md section 11 describes the fix.
+// administrator with a valid token, and the answer is always the same 500. Measured against
+// the Java service on 2026-09-19. The fix is to check the caller's roles from the token, as
+// every other endpoint does.
 func (feature *Feature) sendNotification(responseWriter http.ResponseWriter, request *http.Request) {
 	parameters := request.URL.Query()
 

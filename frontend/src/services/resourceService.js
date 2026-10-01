@@ -4,7 +4,7 @@
 import apiRequest from './apiCore';
 
 /**
- * Stati delle risorse come enumerazione
+ * The states a resource can be in.
  */
 export const ResourceStatus = {
   ACTIVE: "ACTIVE",

@@ -104,7 +104,7 @@ func (store *Store) ListByOwner(queryContext context.Context, keycloakID string)
 
 // ListStartingBetween returns the bookings that begin inside the period. The Java query
 // matches on the start alone, so a booking already running when the period begins is not
-// returned; that is reproduced here and recorded in RECORDED-BEHAVIOUR.md.
+// returned. That is reproduced here.
 func (store *Store) ListStartingBetween(queryContext context.Context, from time.Time, until time.Time) ([]Booking, error) {
 	return store.list(queryContext,
 		selectBookings+` AND start_time >= $1 AND start_time <= $2`, from, until)

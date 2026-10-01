@@ -80,8 +80,8 @@ func (feature *Feature) deliverTest(requestContext context.Context, workspace Ch
 	}
 
 	// A refusal is recorded and then reported as a plain failure, because the Java handler
-	// has nothing but "it did not work" to say about it. backend-next-steps.md section 7
-	// asks for the receiver's own answer to be passed back instead.
+	// has nothing but "it did not work" to say about it. Passing the receiver's own answer
+	// back would be more useful.
 	if !delivery.Succeeded {
 		return errDeliveryFailed
 	}

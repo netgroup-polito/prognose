@@ -41,7 +41,8 @@ type RecordedAction struct {
 // The username is deliberately left empty. The Java service fills it from the request's
 // thread-local security context inside an @Async method, where that context is gone, so
 // every row it has ever written has a null username. Reproducing the empty column keeps
-// the audit pages identical; backend-next-steps.md section 8 describes the fix.
+// the audit pages identical. The fix is to take the caller from the request before the
+// write, rather than from a context the write no longer has.
 func (store *Store) Record(writeContext context.Context, action RecordedAction) error {
 	const statement = `
 		INSERT INTO audit_logs (timestamp, log_type, entity_type, action, details, username, site_name, entity_id, severity)

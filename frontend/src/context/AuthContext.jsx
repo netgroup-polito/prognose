@@ -23,7 +23,6 @@ export const AuthProvider = ({ children }) => {
         checkLoginIframe: false // Disable iframe checking to prevent issues with redirects
       }).then(authenticated => {
         if (authenticated) {
-          console.log('User is already authenticated');
           let userInfo = authService.getUserInfo();
           
           // --- FIX: ENSURE ROLES ARE LOADED ---
@@ -44,16 +43,12 @@ export const AuthProvider = ({ children }) => {
           
           // Set up token refresh
           keycloak.onTokenExpired = () => {
-            console.log('Token expired, attempting refresh...');
             keycloak.updateToken(70)
               .then(refreshed => {
                 if (refreshed) {
-                  console.log('Token successfully refreshed');
                   // Update roles on refresh too, in case they changed
                   const refreshedRoles = keycloak.realmAccess ? keycloak.realmAccess.roles : [];
                   setCurrentUser(prev => ({ ...prev, roles: refreshedRoles }));
-                } else {
-                  console.log('Token still valid');
                 }
               })
               .catch(error => {
@@ -61,7 +56,6 @@ export const AuthProvider = ({ children }) => {
               });
           };
         } else {
-          console.log('Not authenticated');
           setLoading(false);
         }
       }).catch(error => {
@@ -71,12 +65,6 @@ export const AuthProvider = ({ children }) => {
       });
     }
 
-    // Set up a listener for auth state changes if needed
-    const handleTokenExpired = () => {
-      console.log('Token expired event received');
-    };
-
-    keycloak.onTokenExpired = handleTokenExpired;
   }, []);
 
   // Login function

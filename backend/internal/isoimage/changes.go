@@ -77,7 +77,7 @@ func (feature *Feature) publishImage(request *http.Request, store Repository, wa
 
 	if wanted.Name != nil {
 		if _, err := store.FindImageByName(request.Context(), *wanted.Name); err == nil {
-			return errRefused{reason: "Esiste già una ISO con questo ID interno: " + *wanted.Name}
+			return errRefused{reason: "An image with this internal name already exists: " + *wanted.Name}
 		}
 	}
 
@@ -210,16 +210,13 @@ func imageFrom(wanted Request, identifier int64) Image {
 // checkAddressesAreUsable refuses an address that is not a URL at all. The Java service
 // also asks the address whether it answers a HEAD request, which cannot be reproduced
 // here: the reply depends on the network, and the message it builds repeats the wording of
-// a Java exception. RECORDED-BEHAVIOUR.md says so; the parity scenarios stay on the
-// addresses whose answer is decided by their spelling alone.
+// a Java exception. Only the spelling of the address is checked.
 func checkAddressesAreUsable(wanted Request) error {
 	if !isUsableAddress(wanted.ImageURL) {
-		return errRefused{reason: "Image URL non valida o irraggiungibile: " +
-			"Formato URL non valido: deve iniziare con http:// o https://"}
+		return errRefused{reason: "Image URL is not valid: it must start with http:// or https://"}
 	}
 	if !isUsableAddress(wanted.ChecksumURL) {
-		return errRefused{reason: "Checksum URL non valida o irraggiungibile: " +
-			"Formato URL non valido: deve iniziare con http:// o https://"}
+		return errRefused{reason: "Checksum URL is not valid: it must start with http:// or https://"}
 	}
 
 	return nil

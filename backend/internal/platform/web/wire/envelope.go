@@ -39,5 +39,5 @@ func (response APIResponse) MarshalJSON() ([]byte, error) {
 // ValidationFailures is the payload that goes in the data member when a request body
 // fails validation: one message per rejected field. Go writes the fields in alphabetical
 // order, where Java writes them in hash order; the order of members inside a JSON object
-// carries no meaning, so the parity validator compares these by key rather than by byte.
+// carries no meaning, so this difference from the Java service is accepted.
 type ValidationFailures map[string]string

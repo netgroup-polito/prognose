@@ -1,11 +1,8 @@
-/**
- * Utility per la gestione dei colori
- */
 
 
 /**
- * Genera un colore casuale
- * @returns {string} Codice colore esadecimale
+ * A random colour.
+ * @returns {string} A hexadecimal colour code
  */
 export const getRandomColor = () => {
   const letters = '0123456789ABCDEF';
@@ -17,15 +14,13 @@ export const getRandomColor = () => {
 };
 
 /**
- * Determina se un colore di sfondo richiede testo chiaro o scuro
- * @param {string} backgroundColor - Colore di sfondo in formato esadecimale
- * @returns {string} 'white' per testo chiaro, 'black' per testo scuro
+ * Whether text on a background colour should be light or dark to stay readable.
+ * @param {string} backgroundColor - The background, as a hexadecimal colour code
+ * @returns {string} 'white' for light text, 'black' for dark text
  */
 export const getContrastTextColor = (backgroundColor) => {
-  // Rimuovi il carattere # se presente
   const hex = backgroundColor?.replace('#', '') || '';
 
-  // Controllo di sicurezza
   if (hex.length !== 6) {
     return 'black';
   }
@@ -35,10 +30,8 @@ export const getContrastTextColor = (backgroundColor) => {
   const g = parseInt(hex.substring(2, 4), 16);
   const b = parseInt(hex.substring(4, 6), 16);
 
-  // Calcola la luminosità percepita (formula approssimata)
   const brightness = (r * 299 + g * 587 + b * 114) / 1000;
 
-  // Restituisci 'white' se il colore di sfondo è scuro, altrimenti 'black'
   return brightness > 128 ? 'black' : 'white';
 };
 

@@ -1,8 +1,8 @@
 /**
  * How people reach each kind of resource once their booking has started.
  *
- * These live in the frontend only until the backend can store them per resource type
- * (see backend-next-steps.md). Placeholders in double braces are filled from the resource
+ * These live in the frontend only until the backend can store them per resource type.
+ * Placeholders in double braces are filled from the resource
  * specifications and the booking: {{address}}, {{login}}, {{port}} and {{vlan}}.
  */
 

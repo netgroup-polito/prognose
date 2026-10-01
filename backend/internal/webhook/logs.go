@@ -67,7 +67,7 @@ type LoggedResourceType struct {
 // LogResponse is one log as the API returns it. These endpoints serialise the stored
 // entity, so the members follow the entity's own fields, the inherited createdAt and
 // updatedAt come first, and the signing secret of the configuration is included. All of
-// that is reproduced rather than corrected; see RECORDED-BEHAVIOUR.md.
+// that is reproduced rather than corrected.
 type LogResponse struct {
 	CreatedAt     *wire.EntityMoment     `json:"createdAt,omitempty"`
 	UpdatedAt     *wire.EntityMoment     `json:"updatedAt,omitempty"`

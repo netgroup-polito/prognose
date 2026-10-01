@@ -564,6 +564,7 @@ const en = {
     },
     common: {
       unableToCompleteOperation: "Unable to complete the operation",
+      serverCommunicationFailed: "Could not reach the server. Check your connection and try again.",
       operationCompletedSuccessfully: "Operation completed successfully",
       loading: "Loading...",
       cancel: "Cancel",

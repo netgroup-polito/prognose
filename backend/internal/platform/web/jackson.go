@@ -15,8 +15,8 @@ import (
 // UnreadableBody is a request body the service could not turn into the payload it expected.
 // Java answers 500 for these, because Spring's parse failure reaches the catch-all handler
 // rather than the validation one, and the message repeats Jackson's complaint word for
-// word. Those words are reproduced here so that a client sees the same text; see
-// RECORDED-BEHAVIOUR.md for the measurements they come from.
+// word. Those words, measured against the Java service, are reproduced here so that a client
+// sees the same text.
 type UnreadableBody struct {
 	Complaint string
 }

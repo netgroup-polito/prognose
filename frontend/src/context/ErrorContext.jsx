@@ -1,18 +1,16 @@
 import React, { createContext, useReducer, useContext } from 'react';
+import i18n from '../i18n';
 
-// Definizione delle azioni
 const ERROR_ACTIONS = {
   ADD_ERROR: 'ADD_ERROR',
   REMOVE_ERROR: 'REMOVE_ERROR',
   CLEAR_ERRORS: 'CLEAR_ERRORS',
 };
 
-// Stato iniziale
 const initialState = {
   errors: [],
 };
 
-// Reducer per la gestione degli errori
 const errorReducer = (state, action) => {
   switch (action.type) {
     case ERROR_ACTIONS.ADD_ERROR:
@@ -35,27 +33,23 @@ const errorReducer = (state, action) => {
   }
 };
 
-// Creazione del contesto
 export const ErrorContext = createContext();
 
-// Provider del contesto
 export const ErrorProvider = ({ children }) => {
   const [state, dispatch] = useReducer(errorReducer, initialState);
 
-  // Aggiunge un errore
   const addError = (error) => {
-    const errorMessage = error.message || 'Si è verificato un errore';
-    
-    // Determina la severità in base allo status code, se disponibile
+    const errorMessage = error.message || i18n.t('common.unableToCompleteOperation');
+
     let severity = 'error';
     if (error.status) {
       if (error.status >= 400 && error.status < 500) {
-        severity = 'warning'; // Client errors
+        severity = 'warning';
       } else if (error.status >= 500) {
-        severity = 'error'; // Server errors
+        severity = 'error';
       }
     }
-    
+
     dispatch({
       type: ERROR_ACTIONS.ADD_ERROR,
       payload: {
@@ -65,12 +59,10 @@ export const ErrorProvider = ({ children }) => {
         timestamp: new Date(),
       },
     });
-    
-    // Ritorna l'errore per consentire la gestione a cascata
+
     return error;
   };
 
-  // Rimuove un errore specificato dall'ID
   const removeError = (errorId) => {
     dispatch({
       type: ERROR_ACTIONS.REMOVE_ERROR,
@@ -78,24 +70,21 @@ export const ErrorProvider = ({ children }) => {
     });
   };
 
-  // Pulisce tutti gli errori
   const clearErrors = () => {
     dispatch({
       type: ERROR_ACTIONS.CLEAR_ERRORS,
     });
   };
 
-  // Helper per gestire errori delle API
   const handleApiError = (error, customMessage = null) => {
     console.error('API Error:', error);
-    
-    // Crea un oggetto errore strutturato
+
     const errorObj = {
-      message: customMessage || error.message || 'Errore durante la comunicazione con il server',
+      message: customMessage || error.message || i18n.t('common.serverCommunicationFailed'),
       status: error.status || null,
       details: error.stack || null,
     };
-    
+
     return addError(errorObj);
   };
 
@@ -114,11 +103,10 @@ export const ErrorProvider = ({ children }) => {
   );
 };
 
-// Hook personalizzato per utilizzare il contesto degli errori
 export const useError = () => {
   const context = useContext(ErrorContext);
   if (!context) {
-    throw new Error('useError deve essere utilizzato all\'interno di un ErrorProvider');
+    throw new Error('useError must be used inside an ErrorProvider');
   }
   return context;
 };

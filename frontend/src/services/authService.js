@@ -119,7 +119,6 @@ export const updateToken = () => {
         keycloak.updateToken(70)
             .then(refreshed => {
                 if (refreshed) {
-                    console.log('Token successfully updated');
                     // Save the new token
                     saveTokens(keycloak.token, keycloak.refreshToken);
                 }

@@ -9,7 +9,7 @@ import (
 // administratorRoleName is the role the Java service looks for when it announces something
 // to administrators. No realm has ever had a role by this name — administrators carry
 // global_admin — so the announcement reaches nobody. Keeping the name identical keeps the
-// notifications table identical; backend-next-steps.md section 9 describes the fix.
+// notifications table identical; the fix is to look for global_admin instead.
 const administratorRoleName = "ADMIN"
 
 // Audience answers who holds a role.

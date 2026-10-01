@@ -2,8 +2,8 @@
  * Works out where a booking is in its life, using only what the booking data can prove.
  *
  * Today the backend only sends the start and end of a booking, so the phases are based on
- * time alone. When it also sends startNotifiedAt and endNotifiedAt (see
- * backend-next-steps.md), the finer phases below light up without further changes.
+ * time alone. When it also sends startNotifiedAt and endNotifiedAt, which it stores but does
+ * not return, the finer phases below light up without further changes.
  */
 
 export const BOOKING_PHASES = {

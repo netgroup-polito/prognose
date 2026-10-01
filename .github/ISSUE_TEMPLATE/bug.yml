@@ -41,8 +41,8 @@ body:
     attributes:
       label: Logs
       description: >
-        Relevant output. For provisioning problems the backend and event processor logs are the
-        useful ones, and the request id in the backend's log lines ties them together.
+        Relevant output. For provisioning problems the backend's and the provisioner's logs are
+        the useful ones, and the request id in the backend's log lines ties them together.
       render: text
 
   - type: input

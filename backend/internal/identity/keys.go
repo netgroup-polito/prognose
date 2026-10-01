@@ -96,8 +96,7 @@ func (store *KeyStore) AddKey(writeContext context.Context, userID string, label
 	// The identifier comes from ssh_keys_seq. The column has no default: Hibernate maps it
 	// with a bare @GeneratedValue, which allocates from that sequence in blocks held in the
 	// Java process's memory. Taking one value at a time is correct and safe here, and it is
-	// why the two services hand out different identifiers for the same key — the parity
-	// validator pairs them rather than expecting them to match.
+	// why the two services hand out different identifiers for the same key.
 	const statement = `
 		INSERT INTO ssh_keys (id, user_id, label, ssh_key, created_at, updated_at, created_by, updated_by)
 		VALUES (nextval('ssh_keys_seq'), $1, $2, $3, NOW(), NOW(), $4, $4)

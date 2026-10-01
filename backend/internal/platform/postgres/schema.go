@@ -45,9 +45,9 @@ type SchemaDifference struct {
 	Missing bool
 }
 
-// ExpectedSchema returns the schema recorded from the running Java service, which the
-// Go service is written against. The schema is owned by Hibernate and shared with the
-// event processor, so the service reads it rather than creating or changing it.
+// ExpectedSchema returns the schema recorded from a production database the Java services
+// built, which the Go service is written against. backend/migrations creates the same
+// schema on a fresh database, and the service checks at startup that it is what it finds.
 func ExpectedSchema() []Column {
 	return parseSchemaFixture(expectedSchemaFixture)
 }
@@ -85,8 +85,8 @@ func DescribeSchema(queryContext context.Context, querier Querier) ([]Column, er
 
 // CompareSchema reports the columns the service needs that the database does not provide,
 // or provides differently. Columns the database has and the service does not know about
-// are not differences: the event processor still migrates this schema with Hibernate and
-// may add its own.
+// are not differences: a database the Java services built may still be shared with them, and
+// Hibernate may add columns of its own.
 //
 // A difference is fatal only when a column is missing, because a query naming it cannot
 // work. A column that exists with another type or length is reported but tolerated: the

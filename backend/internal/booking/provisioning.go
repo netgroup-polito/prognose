@@ -13,7 +13,7 @@ const defaultChecksumType = "sha256"
 
 // errUnsupportedRequest is a request the service refuses because of what it says, not
 // because of who asked. Java raises IllegalArgumentException for these, which no handler
-// catches, so they surface as 500 responses; see RECORDED-BEHAVIOUR.md.
+// catches, so they surface as 500 responses where a 400 is meant.
 type errUnsupportedRequest struct {
 	reason string
 }

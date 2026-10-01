@@ -260,6 +260,6 @@ var errStillInUse = errors.New("a resource of this type still exists")
 // errEntityRejected is a row the stored entity refuses even though the payload passed
 // validation. ResourceType declares @NotBlank on its site, which Hibernate checks when it
 // saves, so a resource type with no site fails after the request was accepted. The
-// controller has no handler for it, so the answer is a bare 500; RECORDED-BEHAVIOUR.md has
-// the measurement.
+// controller has no handler for it, so the answer is a bare 500, as measured against the
+// Java service.
 var errEntityRejected = errors.New("the stored resource type refuses these values")

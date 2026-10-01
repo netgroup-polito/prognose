@@ -564,6 +564,7 @@ const it = {
   },
   common: {
     unableToCompleteOperation: "Impossibile completare l'operazione",
+    serverCommunicationFailed: "Impossibile raggiungere il server. Controlla la connessione e riprova.",
     operationCompletedSuccessfully: "Operazione completata con successo",
     loading: "Caricamento...",
     cancel: "Annulla",

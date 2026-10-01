@@ -19,8 +19,8 @@ const (
 var acceptableEmail = regexp.MustCompile(`^[^\s@]+@[^\s@]+$`)
 
 // acceptableKey is the pattern SshKeyValidator applies, copied exactly. It accepts far
-// more than a key — the body may be empty and the trailing group swallows anything — and
-// backend-next-steps.md section 13 says so. Reproducing it keeps the two services in step.
+// more than a key: the body may be empty and the trailing group swallows anything.
+// Reproducing it keeps the two services in step.
 var acceptableKey = regexp.MustCompile(
 	`^(ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp256|ecdsa-sha2-nistp384|ecdsa-sha2-nistp521)\s+([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?\s*(.*)?$`)
 
