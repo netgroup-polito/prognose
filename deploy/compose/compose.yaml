@@ -6,7 +6,7 @@
 # Then http://localhost:3000, as admin, gverdi or jsmith, password "password".
 #
 # This is for development. tests/e2e/compose.yaml is a different stack with the same
-# components plus a Kubernetes cluster and the real provisioning receiver, on other ports, so
+# components plus a Kubernetes cluster and the Metal3 provisioner, on other ports, so
 # the two can run at the same time.
 
 name: prognose
@@ -65,7 +65,7 @@ services:
       KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8180
       KEYCLOAK_REALM: resource-management
       KEYCLOAK_CLIENT_ID: reservation-backend
-      KEYCLOAK_CLIENT_SECRET: SAoFYQ94ek3EfyPWMkdMglo6Ga1yxQSb
+      KEYCLOAK_CLIENT_SECRET: not-a-real-secret-reservation-backend
       # Must match where the browser loads the frontend from, or every request it makes is
       # refused by CORS before it is sent.
       FRONTEND_APP_URL: http://localhost:3000
@@ -101,7 +101,7 @@ services:
   # GET http://localhost:8000/deliveries shows what has been sent.
   webhook-receiver:
     build:
-      context: ../../examples/webhook-receiver
+      context: ../../provisioners/example
     environment:
       WEBHOOK_SECRET: local-secret
     ports:

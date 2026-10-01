@@ -1,7 +1,7 @@
 /**
  * Writes the BareMetalHost objects the test cluster starts with.
  *
- * The provisioning receiver does not create these — it patches one that already exists,
+ * The Metal3 provisioner does not create these — it patches one that already exists,
  * looked up by the booking's resourceName. That makes the machine's name in Postgres and
  * its name in Kubernetes the same string, held in two systems, with nothing checking they
  * agree. Renaming a resource in the admin UI silently stops it provisioning.
@@ -51,7 +51,7 @@ metadata:
   name: ${server.name}
   namespace: ${NAMESPACE}
   labels:
-    prognose.polito.it/seeded: "true"
+    prognose.io/seeded: "true"
 spec:
   online: false
   bmc:

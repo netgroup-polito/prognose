@@ -1,8 +1,8 @@
 {
   "id": "9ddda356-72f0-466d-be8a-b00ad33a4936",
   "realm": "resource-management",
-  "displayName": "Resource Management",
-  "displayNameHtml": "Cloud Resource Access Control",
+  "displayName": "Prognose",
+  "displayNameHtml": "Prognose",
   "notBefore": 0,
   "defaultSignatureAlgorithm": "RS256",
   "revokeRefreshToken": false,
@@ -927,7 +927,7 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "SAoFYQ94ek3EfyPWMkdMglo6Ga1yxQSb",
+      "secret": "not-a-real-secret-reservation-backend",
       "redirectUris": [
         "http://localhost:8080/*"
       ],
@@ -1026,7 +1026,7 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "jNEhUZ4uYRUGCRUtbZ5OPPq7XVGyy3tQ",
+      "secret": "not-a-real-secret-reservation-event-processor",
       "redirectUris": [
         "/*"
       ],

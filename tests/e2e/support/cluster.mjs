@@ -1,7 +1,7 @@
 /**
  * Reads BareMetalHost objects out of the test cluster.
  *
- * These are the objects the provisioning receiver patches, and the same ones Metal³ reads in
+ * These are the objects the Metal3 provisioner patches, and the same ones Metal³ reads in
  * the lab before contacting a machine's BMC. The Metal³ operator is not running here, so a
  * patched object stays unchanged and can be read back.
  *

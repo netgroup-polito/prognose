@@ -1,21 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "What the provisioning receiver accepts",
+  "title": "What a provisioner accepts from Prognose",
 
   "$comment": [
-    "Transcribed from app/models.py in netgroup-polito/polito-server-provisioning-webhook,",
-    "which is the only place this contract exists. It is a pydantic model, so it is the code",
-    "that really does the accepting and refusing — this file is a copy, and a copy can go",
-    "stale.",
+    "The delivery Prognose sends a provisioner when a booking starts, ends or is cancelled.",
+    "provisioners/metal3 and provisioners/cisco-switch-port each validate deliveries with a",
+    "pydantic model, and each has a test that fails if its model and this file disagree.",
+    "contracts/check.mjs compares it with what the backend really sends.",
     "",
-    "Refresh it by reading that model again, and treat any change as a breaking change until",
-    "proven otherwise: the senders fire and forget, so a field that quietly stops being",
-    "accepted shows up as machines that never get provisioned, not as an error anybody sees.",
-    "",
-    "The better fix is for the receiver to publish this itself and for this file to be",
-    "fetched rather than written. It cannot come from FastAPI's /openapi.json today because",
-    "the handler takes the raw request — which is correct, since the signature has to be",
-    "checked over the exact bytes received."
+    "Treat a change here as a breaking change until proven otherwise. A delivery a",
+    "provisioner refuses is logged by Prognose and then counted as announced, so a member",
+    "that quietly stops being accepted shows up as machines that are never provisioned."
   ],
 
   "type": "object",

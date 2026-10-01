@@ -2,7 +2,7 @@
 # Prepares the throwaway cluster: the BareMetalHost definition, the machines, and a
 # kubeconfig the other containers can use.
 #
-# The Metal³ operator is deliberately not installed. The provisioning receiver patches a
+# The Metal³ operator is deliberately not installed. The Metal3 provisioner patches a
 # BareMetalHost object, and Metal³ is what would then read that object and contact the
 # machine. With no operator running, the patch stays as written and the tests read it back,
 # so the tests check the instruction that would have been sent to the hardware.

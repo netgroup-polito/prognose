@@ -22,7 +22,7 @@ import { dirname, join } from 'node:path';
 const RECORDER_URL = process.env.RECORDER_URL || 'http://localhost:25002';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const contract = JSON.parse(readFileSync(join(here, 'provisioning-receiver.schema.json'), 'utf8'));
+const contract = JSON.parse(readFileSync(join(here, 'provisioner-payload.schema.json'), 'utf8'));
 
 const declared = Object.keys(contract.properties);
 const required = contract.required;
@@ -103,6 +103,13 @@ const main = async () => {
   let refused = 0;
 
   for (const [kind, payload] of [...examples].sort()) {
+    // The Java backend also sends {eventType, timestamp, webhookId, data} when something is
+    // created or changed. That is a notification, not an instruction to provision, and it is
+    // not what this contract describes; the Go backend does not send it at all.
+    if (senderOf(payload) === 'backend') {
+      console.log(`not checked  ${kind}: a notification wrapped in data, not a provisioning delivery`);
+      continue;
+    }
     Object.keys(payload).forEach((field) => neverSent.delete(field));
     const { missing, undeclared, wrongType } = describe(payload);
     const accepted = missing.length === 0 && wrongType.length === 0;

@@ -7,7 +7,7 @@ import { machineEventually, userDataFor } from '../support/cluster.mjs';
  *
  * Sequence: this test creates a booking through the REST API, starting 60 seconds from now.
  * The event processor polls the events table every second, finds it, and POSTs a signed
- * payload to the provisioning receiver. The receiver patches the BareMetalHost named after
+ * payload to the Metal3 provisioner. The provisioner patches the BareMetalHost named after
  * the booked resource, setting spec.image, spec.online and a reference to a secret holding
  * the owner's SSH keys. The test then reads that object back with kubectl.
  *
@@ -68,21 +68,17 @@ test.describe('provisioning', () => {
   });
 
   /**
-   * This test fails until the provisioning webhook is changed. See
-   * provisioning-webhook-next-steps.md section 1.
-   *
-   * app/utils.py passes `checksum_type="sha256"` as a literal. The debian-12 image is
-   * published with a SHA512SUMS file, so the BareMetalHost ends up naming a list of SHA-512
-   * digests in spec.image.checksum while declaring them SHA-256, and Ironic refuses the
-   * image. Nothing reports it: the webhook returned 200 and the booking is marked notified.
+   * The provisioner used to write checksumType "sha256" whatever the image was published
+   * with. The debian-12 image is published with a SHA512SUMS file, so the BareMetalHost named
+   * a list of SHA-512 digests while declaring them SHA-256, and Ironic refused the image.
+   * Nothing reported it: the delivery was answered 200 and the booking marked announced.
    *
    * The wanted value is "auto", not "sha512". Metal³ can work the algorithm out from the
-   * digest itself, which removes the need for the receiver to know or for the value to be
-   * correct in the iso_images row. Omitting the field entirely is not an alternative — the
-   * Metal³ default is MD5.
+   * digest itself, so neither the provisioner nor the iso_images row has to get it right.
+   * Omitting the member is not the same: the Metal³ default is MD5.
    *
    * debian-12 is the case that shows the problem because it is the only seeded image not
-   * published with SHA-256. The other three agree with the hardcoded guess by chance.
+   * published with SHA-256.
    */
   test('Metal3 is asked to work out the checksum algorithm itself', async () => {
     const admin = await asUser('admin');

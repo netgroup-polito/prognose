@@ -1,21 +1,21 @@
-"""A worked example of a webhook receiver for the reservation system.
+"""A worked example of a provisioner for Prognose.
 
-Copy this file as the starting point for a new receiver. It does the three things every
-receiver has to do, in the order they have to be done:
+Copy this file as the starting point for a new provisioner. It does the three things every
+provisioner has to do, in the order they have to be done:
 
   1. verify the signature, before reading the body as anything but bytes;
   2. validate the payload, and refuse it if it does not match;
   3. act, and say so honestly in the response.
 
-Step 1 is the one most often skipped. The endpoint has no framework-level authentication —
-the backend lists these paths as ``permitAll`` — so the signature is the only check on who
-may call it. The same shared secret also authenticates the backend's own inbound endpoints
-(``/notifications/webhook`` and ``/webhooks/log``), so a receiver that leaks or ignores it
-weakens the backend as well.
+Step 1 is the one most often skipped. Nothing else authenticates the delivery, so the
+signature is the only check on who may call this endpoint. The same shared secret also
+authenticates the two endpoints a provisioner calls back (``/api/notifications/webhook`` and
+``/api/webhooks/log``), which take no token, so a provisioner that leaks or ignores it weakens
+Prognose as well.
 
-This service is also used by the integration suite as a receiver for webhooks that have no
-other destination in the test stack, and it records what it was sent so a test can check it.
-Those parts are marked below; a real receiver does not need them.
+The end-to-end suite also runs this service and reads back what it was sent, to check the
+payloads against contracts/provisioner-payload.schema.json. Those parts are marked below; a
+real provisioner does not need them.
 
 Run it:  uvicorn app:app --host 0.0.0.0 --port 8000
 Settings: WEBHOOK_SECRET (required in production; without it every delivery is refused)
@@ -37,12 +37,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
-logger = logging.getLogger("webhook-client")
+logger = logging.getLogger("provisioner")
 
 WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
 
 app = FastAPI(
-    title="Reservation webhook receiver",
+    title="Prognose example provisioner",
     description=__doc__,
     version="2.0.0",
 )
@@ -51,21 +51,20 @@ app = FastAPI(
 # --------------------------------------------------------------------------------------
 # The payloads
 #
-# Two senders, two different shapes, and a receiver has to know which one it is handling.
-# Getting it wrong produces no error, because neither sender reads the response.
+# A provisioner is sent one shape, flat, at EVENT_START, EVENT_END and EVENT_DELETED: the
+# deliveries that provision and release machines, carrying eventId, resourceName, sshKeys and
+# imageUrl.
 #
-#   The event processor sends this flat shape, at EVENT_START, EVENT_END and EVENT_DELETED.
-#   These are the deliveries that provision and release machines, and the only ones that
-#   carry eventId.
-#
-#   The backend sends {eventType, timestamp, webhookId, data: {...}} at EVENT_CREATED,
-#   EVENT_UPDATED and the RESOURCE_* events, where data is a serialised database row. It is
-#   a notification that something was booked, not an instruction to provision.
+# Two other shapes arrive wrapped as {eventType, timestamp, webhookId, data: {...}}: the test
+# delivery an administrator sends from the webhooks page, and, from the older Java backend
+# only, a notification at EVENT_CREATED, EVENT_UPDATED and the RESOURCE_* events, where data
+# is a serialised database row. Neither is an instruction to provision.
 # --------------------------------------------------------------------------------------
 
 
 class ProvisioningDelivery(BaseModel):
-    """What the event processor sends. Required fields are required by the real receiver."""
+    """A booking starting, ending or being cancelled. The required members are the ones the
+    provisioners in this repository require."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -97,7 +96,7 @@ class ProvisioningDelivery(BaseModel):
 
 
 class NotificationDelivery(BaseModel):
-    """What the backend sends. ``data`` is a database row, so its shape is not guaranteed."""
+    """A test delivery or a notification. ``data`` has no fixed shape."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -127,8 +126,9 @@ def require_valid_signature(body: bytes, offered: Optional[str]) -> None:
         raise HTTPException(status_code=500, detail="WEBHOOK_SECRET is not configured, so nothing can be trusted")
     if not offered:
         raise HTTPException(status_code=401, detail="X-Webhook-Signature is missing")
-    if not hmac.compare_digest(signature_for(body, WEBHOOK_SECRET), offered):
-        # compare_digest, not ==, so the comparison does not leak the secret by timing.
+    # compare_digest, not ==, so the comparison does not leak the secret by timing; and on
+    # bytes, because given text with a character outside ASCII it raises instead of failing.
+    if not hmac.compare_digest(signature_for(body, WEBHOOK_SECRET).encode(), offered.encode()):
         raise HTTPException(status_code=401, detail="X-Webhook-Signature does not match the body")
 
 
@@ -148,8 +148,7 @@ async def receive(request: Request, x_webhook_signature: Optional[str] = Header(
     except json.JSONDecodeError as problem:
         raise HTTPException(status_code=400, detail=f"body is not JSON: {problem}")
 
-    # Which shape is it? The backend wraps its payload in "data"; the event processor does
-    # not. Deciding on the presence of that member is what the real receivers do.
+    # Which shape is it? Only the flat one provisions; the others wrap their content in data.
     is_provisioning = "data" not in document
     model = ProvisioningDelivery if is_provisioning else NotificationDelivery
 
@@ -177,7 +176,7 @@ async def healthz():
 
 
 # --------------------------------------------------------------------------------------
-# Below here is for the integration suite, not for a real receiver.
+# Below here is for the end-to-end suite, not for a real provisioner.
 #
 # An example that nothing ever runs goes out of date: the previous version of this file was
 # still looking for a field that had been renamed, and nothing reported it. The suite sends

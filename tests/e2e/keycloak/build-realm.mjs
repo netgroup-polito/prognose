@@ -1,12 +1,12 @@
 /**
  * Writes the realm the integration stack imports.
  *
- * It is the parity realm with one thing added: the address this stack serves the frontend
- * on. Keycloak refuses to redirect anywhere it was not told about, and the parity realm
- * only knows http://localhost:3000 — which is usually already taken by a dev server or the
- * stack in the repository root.
+ * It is the fixture realm, tests/fixtures/keycloak/realm.json, with one thing added: the
+ * address this stack serves the frontend on. Keycloak refuses to redirect anywhere it was
+ * not told about, and the fixture realm only knows http://localhost:3000, which is usually
+ * already taken by a dev server or the local stack in deploy/compose.
  *
- * It is derived rather than copied because the parity realm pins the user and group IDs that
+ * It is derived rather than copied because the fixture realm pins the user and group IDs that
  * resources, bookings and SSH keys refer to. A separate copy that fell out of step with it
  * would produce a stack where seeded data points at users who do not exist.
  *

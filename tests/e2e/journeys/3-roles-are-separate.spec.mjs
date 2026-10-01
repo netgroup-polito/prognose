@@ -4,7 +4,7 @@ import { openNavigation, offeredSections } from '../support/pages.mjs';
 /**
  * Checks which navigation sections each kind of user is offered.
  *
- * The parity suite already checks what the API answers about roles and groups. It cannot
+ * The backend's own tests check what the API answers about roles and groups. They cannot
  * check the frontend, which decides what to show by reading the token directly and matching
  * role names by suffix (role.endsWith('_site_admin')) without asking the backend. The two
  * can therefore disagree, and only a browser shows it.

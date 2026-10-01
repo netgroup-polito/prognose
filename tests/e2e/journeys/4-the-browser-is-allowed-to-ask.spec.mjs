@@ -12,12 +12,10 @@ import { test, expect } from '@playwright/test';
  * every journey breaks at once and none of them says why. A named test turns "nothing
  * loads" into one sentence.
  *
- * It is also the clearest example of something the parity suite cannot reach. Parity drives
- * both services through every operation in the OpenAPI document and compares the bytes —
- * but OPTIONS is not an operation in that document, and parity's requests carry tokens
- * because it talks server to server. Preflight is browser behaviour, so 326 identical
- * responses and ten identical database tables can all be true while the frontend cannot
- * reach the service at all.
+ * It is also something no test that calls the API server to server can reach: OPTIONS is
+ * not an operation in the OpenAPI document, and such a test sends its token with the first
+ * request. Preflight is browser behaviour, so every operation can answer correctly while the
+ * frontend cannot reach the service at all. The Go backend once did exactly that.
  */
 
 const API = process.env.API_URL || 'http://localhost:28080/api';

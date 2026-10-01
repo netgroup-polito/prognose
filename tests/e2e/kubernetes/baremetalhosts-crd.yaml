@@ -1,7 +1,7 @@
 # Vendored, unmodified, from metal3-io/baremetal-operator v0.14.0:
 #   config/base/crds/bases/metal3.io_baremetalhosts.yaml
 #
-# It is here so the test cluster validates what the provisioning receiver writes. The two
+# It is here so the test cluster validates what the Metal3 provisioner writes. The two
 # fields the tests care about are enumerated by this schema, so the Kubernetes API server
 # rejects a wrong value without anyone writing an assertion for it:
 #
