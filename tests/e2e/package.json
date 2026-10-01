@@ -6,7 +6,7 @@
   "description": "Runs the whole system, from the browser down to the object Metal3 would have acted on.",
   "scripts": {
     "test": "playwright test",
-    "contract": "node contract/check.mjs",
+    "contract": "node ../../contracts/check.mjs",
     "install-browser": "playwright install --with-deps chromium"
   },
   "devDependencies": {

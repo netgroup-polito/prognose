@@ -89,6 +89,13 @@ waitForHttp() {
 runSql() { "${compose[@]}" exec -T postgres psql -U prognose_user -d prognosedb -q; }
 
 shutDown() {
+    local status=$?
+    # Here rather than in whatever called this: once the stack is down there is nothing left
+    # to read the logs of.
+    if [ "$status" -ne 0 ]; then
+        step "What the services said"
+        "${compose[@]}" logs --tail 200 || true
+    fi
     if [ "$keep" = yes ]; then
         step "Left running. Shut it down with:"
         detail "docker compose -f tests/e2e/compose.yaml --profile go --profile java down -v"
@@ -109,7 +116,7 @@ step "1/6  Generating the Keycloak realm and the list of machines"
 # this is derived from only knows http://localhost:3000.
 node "$here/keycloak/build-realm.mjs"
 
-# One BareMetalHost per server in seed.mjs, using the same names. The provisioning receiver
+# One BareMetalHost per server in seed.mjs, using the same names. The Metal3 provisioner
 # looks a machine up by the resource name in the booking, so the two have to match.
 node "$here/kubernetes/generate-hosts.mjs" > "$here/kubernetes/hosts.generated.yaml"
 detail "$(grep -c 'kind: BareMetalHost' "$here/kubernetes/hosts.generated.yaml") machines will exist in Kubernetes"
@@ -127,7 +134,7 @@ step "3/6  Enabling the two webhooks"
 # Enabling webhooks after seeding would leave every seeded booking already marked as
 # notified, and nothing would ever be sent.
 runSql < "$here/fixtures/webhooks.sql"
-detail "9001 -> provisioning-receiver   9002 -> reference-receiver (records payloads)"
+detail "9001 -> metal3-provisioner   9002 -> reference-receiver (records payloads)"
 
 step "4/6  Creating resources, images and bookings through the REST API"
 
