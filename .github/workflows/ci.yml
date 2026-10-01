@@ -155,7 +155,7 @@ jobs:
       - run: ./tests/e2e/run.sh --backend ${{ matrix.backend }}
       - name: Keep the evidence
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: failure-${{ matrix.backend }}
           path: tests/e2e/.playwright/**
