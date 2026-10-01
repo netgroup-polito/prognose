@@ -109,7 +109,7 @@ type Recorder interface {
 // before Keycloak can forget the group.
 type SiteContents interface {
 	EmptySite(changeContext context.Context, siteID string, callerID string) error
-	RemoveBookingsOf(changeContext context.Context, userID string) error
+	RemoveBookingsOf(changeContext context.Context, userID string, forget func(context.Context) error) error
 }
 
 // KeyReader reads the keys somebody has saved.

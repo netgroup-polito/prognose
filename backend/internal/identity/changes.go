@@ -195,8 +195,8 @@ func (feature *Feature) applyPersonChanges(responseWriter http.ResponseWriter,
 // exactly as the one on /users/by-role is: it refuses the caller when they are not a global
 // administrator *and* they administer at least one site, so a site administrator is turned
 // away and a plain user is let through. The plain user is then stopped a line later, when
-// reading the subject's bookings is refused, which is why the answer names events.
-// RECORDED-BEHAVIOUR.md lists it with the other reproduced defects.
+// reading the subject's bookings is refused, which is why the answer names events. It is a
+// reproduced defect.
 func (feature *Feature) removePerson(responseWriter http.ResponseWriter, request *http.Request) {
 	userID := web.PathValue(request, "id")
 	caller, _ := auth.IdentityFrom(request.Context())
@@ -221,13 +221,10 @@ func (feature *Feature) removePerson(responseWriter http.ResponseWriter, request
 		return
 	}
 
-	if err := feature.contents.RemoveBookingsOf(requestContext, userID); err != nil {
-		_ = wire.WriteJSON(responseWriter, http.StatusInternalServerError,
-			wire.NewAPIResponse(false, "Failed to delete user: "+err.Error()))
-		return
-	}
-
-	if err := feature.directory.RemovePerson(requestContext, userID); err != nil {
+	// One transaction: if Keycloak refuses, the bookings are left as they were.
+	if err := feature.contents.RemoveBookingsOf(requestContext, userID, func(forgetContext context.Context) error {
+		return feature.directory.RemovePerson(forgetContext, userID)
+	}); err != nil {
 		_ = wire.WriteJSON(responseWriter, http.StatusInternalServerError,
 			wire.NewAPIResponse(false, "Failed to delete user: "+err.Error()))
 		return
@@ -250,7 +247,7 @@ func (feature *Feature) revokeCustomImageRole(responseWriter http.ResponseWriter
 
 // changeCustomImageRole grants or revokes the role that allows custom image addresses. A
 // failure of any kind — no such role, no such person — is reported with the one message
-// the Java service has for it; backend-next-steps.md section 12 says why that is unhelpful.
+// the Java service has for it, which does not tell the caller which of them went wrong.
 func (feature *Feature) changeCustomImageRole(responseWriter http.ResponseWriter,
 	request *http.Request, granting bool) {
 
@@ -473,8 +470,7 @@ func (feature *Feature) mayReadBookingsOf(requestContext context.Context, caller
 // is the class name and the object's identity hash. The hash is a memory address — it
 // differs between two runs of the same service, let alone between two services — so it
 // carries no information and cannot be reproduced. The class name and the shape are
-// written here, with a value derived from the identifier so that it is at least stable,
-// and the parity validator compares these details up to that suffix.
+// written here, with a value derived from the identifier so that it is at least stable.
 func describeKeycloakUser(userID string) string {
 	hash := fnv.New32a()
 	_, _ = hash.Write([]byte(userID))
