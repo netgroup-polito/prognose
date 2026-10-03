@@ -44,21 +44,7 @@
 .footerInner {
   max-width: 1200px;
   margin-inline: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
-}
-
-.footerLink {
-  color: var(--mantine-color-dimmed);
-  text-decoration: none;
-}
-
-.footerLink:hover {
-  color: var(--mantine-color-text);
-  text-decoration: underline;
+  justify-content: center;
 }
 
 @media (max-width: $mantine-breakpoint-sm) {
@@ -68,9 +54,5 @@
 
   .headerActions {
     margin-left: auto;
-  }
-
-  .footerInner {
-    justify-content: center;
   }
 }

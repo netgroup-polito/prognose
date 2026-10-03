@@ -14,7 +14,7 @@ const en = {
     footer: {
       copyrightHolder: "Politecnico di Torino",
       project: "Prognose project",
-      systemInfo: "System Information"
+      repository: "Prognose on GitHub"
     },
     sidebar: {
       dashboard: "Dashboard",

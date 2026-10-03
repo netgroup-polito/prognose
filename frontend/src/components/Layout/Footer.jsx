@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionIcon, Anchor, Text, Tooltip } from '@mantine/core';
-import { IconInfoCircle } from '@tabler/icons-react';
+import { ActionIcon, Group, Text, Tooltip } from '@mantine/core';
+import { IconBrandGithub } from '@tabler/icons-react';
 import packageInfo from '../../../package.json';
 import classes from './Layout.module.css';
 
@@ -13,27 +13,24 @@ const Footer = () => {
 
   return (
     <footer className={classes.footer}>
-      <div className={classes.footerInner}>
+      <Group className={classes.footerInner} gap="xs">
         <Text size="sm" c="dimmed">
-          © {COPYRIGHT_YEAR} {t('footer.copyrightHolder')} ·{' '}
-          <Anchor
+          ©{COPYRIGHT_YEAR} {t('footer.copyrightHolder')}, {t('footer.project')} v{packageInfo.version}
+        </Text>
+        <Tooltip label={t('footer.repository')}>
+          <ActionIcon
+            component="a"
             href={PROJECT_REPOSITORY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            size="sm"
-            className={classes.footerLink}
+            variant="subtle"
+            color="gray"
+            aria-label={t('footer.repository')}
           >
-            {t('footer.project')}
-          </Anchor>{' '}
-          · v{packageInfo.version}
-        </Text>
-
-        <Tooltip label={t('footer.systemInfo')}>
-          <ActionIcon variant="subtle" color="gray" aria-label={t('footer.systemInfo')}>
-            <IconInfoCircle size={18} />
+            <IconBrandGithub size={18} />
           </ActionIcon>
         </Tooltip>
-      </div>
+      </Group>
     </footer>
   );
 };
