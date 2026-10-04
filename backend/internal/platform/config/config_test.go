@@ -2,6 +2,7 @@ package config
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -181,5 +182,23 @@ func TestADatabaseAddressThatIsNotPostgresIsRefused(t *testing.T) {
 	settings := Settings{DatabaseURL: "jdbc:oracle:thin:@database:1521/prognose"}
 	if _, err := settings.DatabaseConnectionString(); err == nil {
 		t.Error("an Oracle address was accepted")
+	}
+}
+
+func TestTheFrontendAddressIsReadAsAnOriginEvenWithATrailingSlash(t *testing.T) {
+	setRequired(t)
+	t.Setenv("FRONTEND_APP_URL", "https://prognose.example.org/, https://demo.example.org")
+
+	settings, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, origin := range []string{"https://prognose.example.org", "https://demo.example.org", "http://localhost:3000"} {
+		if !slices.Contains(settings.AllowedCrossOriginHosts, origin) {
+			t.Errorf("%s is not an allowed origin; allowed: %v", origin, settings.AllowedCrossOriginHosts)
+		}
+	}
+	if slices.Contains(settings.AllowedCrossOriginHosts, "https://prognose.example.org/") {
+		t.Errorf("the trailing slash was kept, so no browser's Origin can match it: %v", settings.AllowedCrossOriginHosts)
 	}
 }

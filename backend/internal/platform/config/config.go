@@ -187,12 +187,17 @@ func switchOrDefault(name string, fallback bool) (bool, error) {
 	return value, nil
 }
 
+// allowedCrossOriginHosts reads FRONTEND_APP_URL as a comma-separated list of origins, each
+// compared exactly with a request's Origin header. An origin has no path, so the setting is
+// documented without a trailing slash; one written with a slash is still accepted, and the
+// slash dropped, as Spring did. Kept, it would match no browser's Origin, and every write
+// from the frontend would be refused with nothing in the configuration looking wrong.
 func allowedCrossOriginHosts() []string {
 	configured := variableOrDefault("FRONTEND_APP_URL", "")
 
 	hosts := []string{"http://localhost:3000"}
 	for _, host := range strings.Split(configured, ",") {
-		trimmed := strings.TrimSpace(host)
+		trimmed := strings.TrimRight(strings.TrimSpace(host), "/")
 		if trimmed != "" {
 			hosts = append([]string{trimmed}, hosts...)
 		}
