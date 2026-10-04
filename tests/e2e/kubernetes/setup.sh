@@ -34,10 +34,30 @@ done
 
 echo "installing the BareMetalHost definition…"
 kubectl apply -f /fixtures/baremetalhosts-crd.yaml
-kubectl wait --for=condition=Established --timeout=60s crd/baremetalhosts.metal3.io
+
+# Polled rather than left to `kubectl wait`: until the API server has written the new
+# definition's status, `kubectl wait --for=condition=Established` fails at once, with
+# ".status.conditions accessor error", instead of waiting. A fast machine never sees that
+# window; a busy CI runner does.
+attempt=0
+until [ "$(kubectl get crd baremetalhosts.metal3.io \
+            -o jsonpath='{.status.conditions[?(@.type=="Established")].status}' 2>/dev/null)" = "True" ]; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 120 ] || { echo "the BareMetalHost definition was never established" >&2; exit 1; }
+    sleep 1
+done
 
 echo "registering the lab's machines…"
-kubectl apply -f /fixtures/hosts.generated.yaml
+# Retried for the same reason: for a moment after the definition is established, the API
+# server's list of kinds may not include BareMetalHost yet, and the apply fails with
+# "no matches for kind".
+attempt=0
+until kubectl apply -f /fixtures/hosts.generated.yaml > /tmp/apply.log 2>&1; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 30 ] || { cat /tmp/apply.log >&2; echo "the machines could not be registered" >&2; exit 1; }
+    sleep 2
+done
+cat /tmp/apply.log
 
 echo
 kubectl get baremetalhosts --all-namespaces --no-headers | wc -l | tr -d ' ' | xargs printf '%s machines registered, no operator running\n'

@@ -23,6 +23,8 @@ const ADMIN = { username: 'admin', password: process.env.ADMIN_PASSWORD || 'pass
 
 const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
 const MILLISECONDS_PER_DAY = 24 * MILLISECONDS_PER_HOUR;
+const IMAGE_ATTEMPTS = 3;
+const IMAGE_RETRY_DELAY_MILLISECONDS = 5000;
 
 /**
  * Every time in the seed is derived from this one instant, so a run that fails can be
@@ -279,13 +281,28 @@ const main = async () => {
     }
   }
 
+  // The backend refuses an image whose URL it cannot reach, and these URLs are real download
+  // servers on the internet. One of them answering slowly once is not a reason to fail a run,
+  // so each image is tried a few times before it counts as failed.
+  const createImage = async (image) => {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await callApi('POST', '/iso-images', image);
+      } catch (error) {
+        if (attempt === IMAGE_ATTEMPTS) throw error;
+        console.log(`operating system image ${image.displayName} refused, trying again: ${error.message}`);
+        await new Promise((resume) => setTimeout(resume, IMAGE_RETRY_DELAY_MILLISECONDS));
+      }
+    }
+  };
+
   const existingImages = readList(await callApi('GET', '/iso-images/admin'));
   const imageIdByName = {};
   for (const image of ISO_IMAGES) {
     const savedImage = await ensure(
       `operating system image ${image.displayName}`,
       existingImages.find((candidate) => candidate.name === image.name),
-      () => callApi('POST', '/iso-images', image)
+      () => createImage(image)
     );
     if (savedImage) imageIdByName[image.name] = savedImage.id;
   }

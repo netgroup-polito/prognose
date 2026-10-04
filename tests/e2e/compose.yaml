@@ -156,7 +156,8 @@ services:
       KEYCLOAK_CLIENT_ID: reservation-backend
       KEYCLOAK_CLIENT_SECRET: not-a-real-secret-reservation-backend
       # Must match where the frontend is actually served, or every call the browser makes is
-      # refused by CORS and the page fills with "Failed to fetch".
+      # refused by CORS and the page fills with "Failed to fetch". An origin, compared exactly
+      # with the browser's Origin header, so no trailing slash.
       FRONTEND_APP_URL: http://localhost:23000
       LOG_LEVEL: info
       # A minute would make every provisioning test wait a minute.
