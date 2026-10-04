@@ -25,7 +25,7 @@ jobs:
       chart: ${{ steps.filter.outputs.chart }}
       stack: ${{ steps.filter.outputs.stack }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v3
         id: filter
         with:
@@ -56,7 +56,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
@@ -74,7 +74,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -96,7 +96,7 @@ jobs:
       run:
         working-directory: provisioners/${{ matrix.provisioner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The version the images run, which is the one distroless Debian 12 ships.
       - uses: actions/setup-python@v5
         with:
@@ -114,7 +114,7 @@ jobs:
       || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: azure/setup-helm@v4
       - run: helm lint deploy/chart -f deploy/chart/ci/defaults-values.yaml
       # Each file in deploy/chart/ci is one way the chart is used.
@@ -141,7 +141,7 @@ jobs:
         # not have to go with it.
         backend: [go, java]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -185,7 +185,7 @@ jobs:
           - image: prognose-provisioner-cisco-switch-port
             context: provisioners/cisco-switch-port
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v3
 
