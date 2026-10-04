@@ -8,7 +8,7 @@ be:
     keycloakAuthServerUrl: https://auth.example.org/
     keycloakRealm: prognose
     keycloakClientId: prognose-preprod
-    frontendAppUrl: https://preprod.example.org/
+    frontendAppUrl: https://preprod.example.org
   secrets: {dbUser: prognose_preprod, dbPassword: not-a-real-secret, keycloakClientSecret: not-a-real-secret}
   staticProvisioners:
     - {id: 1, name: metal3, provisioner: metal3, eventTypes: [EVENT_START, EVENT_END, EVENT_DELETED], resourceTypes: [Server]}

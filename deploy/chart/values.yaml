@@ -25,7 +25,9 @@ be:
     keycloakAuthServerUrl: https://keycloak.example.com
     keycloakRealm: prognose
     keycloakClientId: prognose-app
-    # Where the browser loads the frontend from. Empty means https://<fe.ingress.host>/.
+    # The origin the browser loads the frontend from: scheme, host and port, with no path,
+    # compared with each request's Origin header. A trailing slash is dropped by the backend.
+    # Empty means https://<fe.ingress.host>.
     frontendAppUrl: ""
     # What the backend does about bookings starting, ending or being cancelled:
     #   normal   announce them to the provisioners, and record that it has

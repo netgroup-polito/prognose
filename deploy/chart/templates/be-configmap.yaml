@@ -20,7 +20,7 @@ data:
   KEYCLOAK_CLIENT_ID: {{ .Values.be.config.keycloakClientId | quote }}
 
   # Where the browser loads the frontend from. Requests from anywhere else are refused.
-  FRONTEND_APP_URL: {{ .Values.be.config.frontendAppUrl | default (printf "https://%s/" .Values.fe.ingress.host) | quote }}
+  FRONTEND_APP_URL: {{ .Values.be.config.frontendAppUrl | default (printf "https://%s" .Values.fe.ingress.host) | quote }}
 
   # normal, observe or off, and how often, in milliseconds, bookings are checked for
   # starting, ending or having been cancelled.
