@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Four journeys and one provisioning check, run against the stack in compose.yaml.
+ * Five journeys and one provisioning check, run against the stack in compose.yaml.
  *
  * They are few on purpose. Browser tests are the most expensive thing in this repository to
  * keep working, so each one here is the only place some whole layer can be seen at all —
@@ -41,7 +41,7 @@ export default defineConfig({
     },
     {
       name: 'journeys',
-      testMatch: /[123]-.*\.spec\.mjs/,
+      testMatch: /[1236]-.*\.spec\.mjs/,
       dependencies: ['signed in'],
       use: { ...devices['Desktop Chrome'] }
     },

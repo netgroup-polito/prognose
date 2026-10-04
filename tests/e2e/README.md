@@ -244,13 +244,14 @@ cd tests/e2e && npx playwright show-trace .playwright/<test-directory>/trace.zip
 **`signed in`**: `journeys/signin.setup.mjs` signs in as each of the three users through the
 real login form and saves the session to `.playwright/sessions/<user>.json`.
 
-**`journeys`**: files `1-` to `3-`, in a real browser with a saved session.
+**`journeys`**: files `1-` to `3-` and `6-`, in a real browser with a saved session.
 
 | File | Checks |
 |---|---|
 | `1-the-lab-is-visible` | The resource explorer shows `srv-gpu-01` and `srv-cpu-04`, shows `rm-srv-01` from the other site, shows `srv-old-12` as in maintenance, and no API call returned 4xx or 5xx. |
 | `2-my-bookings-are-mine` | jsmith's bookings page shows their own current booking and not gverdi's booking on the same machine. |
 | `3-roles-are-separate` | jsmith is not offered Administration or Dashboard; gverdi is, and it lists the site's machines. |
+| `6-a-booking-is-made-in-the-browser` | jsmith books `Ceph pool research` through the calendar's form and cancels it from My Bookings. Both requests carry an `Origin` header and are answered 2xx. This is the only test in which a browser writes, so it is the only one subject to the backend's CORS check on writes. |
 
 **`system`**: files `4-` and `5-`, with no browser and no login. They are a separate group on
 purpose: when the backend will not talk to a browser, every test in the other groups fails
