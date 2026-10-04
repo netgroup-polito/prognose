@@ -102,12 +102,16 @@ func (store *Store) ListByOwner(queryContext context.Context, keycloakID string)
 	return store.list(queryContext, selectBookings+` AND keycloak_id = $1`, keycloakID)
 }
 
-// ListStartingBetween returns the bookings that begin inside the period. The Java query
-// matches on the start alone, so a booking already running when the period begins is not
-// returned. That is reproduced here.
-func (store *Store) ListStartingBetween(queryContext context.Context, from time.Time, until time.Time) ([]Booking, error) {
+// ListOverlapping returns the bookings that take up any part of the period: those that
+// start before it ends and end after it starts. Both bounds include the instant itself, so
+// every booking that starts inside the period is still returned, as before.
+//
+// The Java query matched on the start alone, so a booking that began before the period and
+// was still running in it was left out: the calendar did not show a long booking until it
+// was scrolled back to the month the booking started in.
+func (store *Store) ListOverlapping(queryContext context.Context, from time.Time, until time.Time) ([]Booking, error) {
 	return store.list(queryContext,
-		selectBookings+` AND start_time >= $1 AND start_time <= $2`, from, until)
+		selectBookings+` AND start_time <= $2 AND end_time >= $1`, from, until)
 }
 
 // FindByIdentifier returns one booking, deleted ones included, because the Java service

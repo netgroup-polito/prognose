@@ -45,7 +45,7 @@ func (stub *storeStub) ListByOwner(context.Context, string) ([]booking.Booking, 
 	return stub.bookings, nil
 }
 
-func (stub *storeStub) ListStartingBetween(context.Context, time.Time, time.Time) ([]booking.Booking, error) {
+func (stub *storeStub) ListOverlapping(context.Context, time.Time, time.Time) ([]booking.Booking, error) {
 	return stub.bookings, nil
 }
 

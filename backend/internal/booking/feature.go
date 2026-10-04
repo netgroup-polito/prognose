@@ -36,7 +36,7 @@ type Reader interface {
 	ListBySite(queryContext context.Context, siteID string) ([]Booking, error)
 	ListByResource(queryContext context.Context, resourceID int64) ([]Booking, error)
 	ListByOwner(queryContext context.Context, keycloakID string) ([]Booking, error)
-	ListStartingBetween(queryContext context.Context, from time.Time, until time.Time) ([]Booking, error)
+	ListOverlapping(queryContext context.Context, from time.Time, until time.Time) ([]Booking, error)
 	FindByIdentifier(queryContext context.Context, identifier int64) (Booking, error)
 	FindResource(queryContext context.Context, resourceID int64) (BookedResource, error)
 	HasConflict(queryContext context.Context, resourceID int64, start time.Time, end time.Time,
@@ -257,7 +257,7 @@ func (feature *Feature) selectBookings(requestContext context.Context, userID st
 			return nil, instantConversionFailure{value: until}
 		}
 
-		bookings, err := feature.store.ListStartingBetween(requestContext, startOfPeriod, endOfPeriod)
+		bookings, err := feature.store.ListOverlapping(requestContext, startOfPeriod, endOfPeriod)
 		if err != nil {
 			return nil, err
 		}
