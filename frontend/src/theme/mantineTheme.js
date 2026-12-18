@@ -49,6 +49,7 @@ export const mantineTheme = createTheme({
     },
     Button: withSize(CONTROL_SIZE),
     ColorInput: withSize(CONTROL_SIZE),
+    MultiSelect: withSize(CONTROL_SIZE),
     NumberInput: withSize(CONTROL_SIZE),
     PasswordInput: withSize(CONTROL_SIZE),
     SegmentedControl: withSize(CONTROL_SIZE),

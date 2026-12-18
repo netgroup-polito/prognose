@@ -33,6 +33,11 @@ type NewPersonRequest struct {
 	Password  *string  `json:"password"`
 	Avatar    *string  `json:"avatar"`
 	Roles     []string `json:"roles"`
+
+	// The sites the new person joins: at least one, because a person in no site sees no
+	// resources at all. Each must be a site the caller administers, or any site for a
+	// global administrator.
+	SiteIDs []string `json:"siteIds"`
 }
 
 // Validate returns the messages the Java bean validation produces for a new person.
@@ -59,6 +64,9 @@ func (wanted NewPersonRequest) Validate() wire.ValidationFailures {
 	if wanted.Roles == nil {
 		failures["roles"] = "Roles are required"
 	}
+	if len(wanted.SiteIDs) == 0 {
+		failures["siteIds"] = "At least one site is required"
+	}
 
 	return failures
 }
@@ -73,6 +81,10 @@ type PersonChangesRequest struct {
 	Password  *string  `json:"password"`
 	Avatar    *string  `json:"avatar"`
 	Roles     []string `json:"roles"`
+
+	// Every site the person should belong to afterwards; sites left out are left. Absent
+	// means memberships are not changed. Only a global administrator may send it.
+	SiteIDs []string `json:"siteIds"`
 }
 
 // Validate returns the messages the Java bean validation produces for a change. The update
@@ -82,6 +94,9 @@ func (wanted PersonChangesRequest) Validate() wire.ValidationFailures {
 
 	if wanted.Email != nil && !acceptableEmail.MatchString(*wanted.Email) {
 		failures["email"] = "Invalid email format"
+	}
+	if wanted.SiteIDs != nil && len(wanted.SiteIDs) == 0 {
+		failures["siteIds"] = "At least one site is required"
 	}
 
 	return failures

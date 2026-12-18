@@ -7,6 +7,7 @@ import {
   CopyButton,
   Group,
   Modal,
+  MultiSelect,
   PasswordInput,
   Pill,
   Select,
@@ -18,8 +19,10 @@ import {
 } from '@mantine/core';
 import { IconCheck, IconCopy, IconKey, IconShieldLock, IconUser, IconUserShield } from '@tabler/icons-react';
 import { SiteRoles } from '../../services/siteService';
+import { fetchUserSites } from '../../services/userService';
 import { AuthContext } from '../../context/AuthContext';
 import { useSite } from '../../context/SiteContext';
+import useApiError from '../../hooks/useApiError';
 
 const SITE_ADMIN_ROLE_SUFFIX = '_site_admin';
 const GENERATED_PASSWORD_LENGTH = 12;
@@ -38,9 +41,16 @@ const EMPTY_FORM = {
   lastName: '',
   password: '',
   avatar: '',
-  siteId: '',
+  siteIds: [],
   baseRole: SiteRoles.USER,
   siteAdminRoles: []
+};
+
+const SITES_STATE = {
+  NOT_NEEDED: 'notNeeded',
+  LOADING: 'loading',
+  LOADED: 'loaded',
+  FAILED: 'failed'
 };
 
 const ROLE_ICONS = {
@@ -88,15 +98,20 @@ const buildRoles = (baseRole, siteAdminRoles) => {
 const UserForm = ({ open, onClose, user, onSave, onDelete }) => {
   const { t } = useTranslation();
   const { isGlobalAdmin } = useContext(AuthContext);
-  const { getManageableSites } = useSite();
+  const { sites, getManageableSites } = useSite();
+  const { withErrorHandling } = useApiError();
+  const offeredSites = isGlobalAdmin() ? sites : getManageableSites();
+  const preselectedSiteIds = isGlobalAdmin() ? '' : offeredSites.map((site) => site.id).join(',');
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
+  const [memberSites, setMemberSites] = useState([]);
+  const [sitesState, setSitesState] = useState(SITES_STATE.NOT_NEEDED);
 
   useEffect(() => {
     setErrors({});
     if (!user) {
-      setFormData(EMPTY_FORM);
+      setFormData({ ...EMPTY_FORM, siteIds: preselectedSiteIds ? preselectedSiteIds.split(',') : [] });
       return;
     }
     setFormData({
@@ -107,10 +122,36 @@ const UserForm = ({ open, onClose, user, onSave, onDelete }) => {
       lastName: user.lastName || '',
       password: '',
       avatar: user.avatar || '',
-      siteId: user.siteId || '',
+      siteIds: [],
       ...describeExistingRoles(user.roles)
     });
-  }, [user]);
+  }, [user, open, preselectedSiteIds]);
+
+  useEffect(() => {
+    setMemberSites([]);
+    if (!user || !open || !isGlobalAdmin()) {
+      setSitesState(SITES_STATE.NOT_NEEDED);
+      return undefined;
+    }
+    let isCurrent = true;
+    setSitesState(SITES_STATE.LOADING);
+    withErrorHandling(() => fetchUserSites(user.id), {
+      errorMessage: t('userManagement.unableToLoadUserSites', { username: user.username }),
+      showError: true
+    }).then((userSites) => {
+      if (!isCurrent) return;
+      if (!Array.isArray(userSites)) {
+        setSitesState(SITES_STATE.FAILED);
+        return;
+      }
+      setMemberSites(userSites);
+      setFormData((previous) => ({ ...previous, siteIds: userSites.map((site) => site.id) }));
+      setSitesState(SITES_STATE.LOADED);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [user, open, isGlobalAdmin, withErrorHandling, t]);
 
   const updateField = (name, value) => {
     setFormData((previous) => ({ ...previous, [name]: value }));
@@ -134,6 +175,13 @@ const UserForm = ({ open, onClose, user, onSave, onDelete }) => {
     }));
   };
 
+  const canChooseSites = formData.id ? isGlobalAdmin() : offeredSites.length > 0;
+  const sendsSites = canChooseSites && (!formData.id || sitesState === SITES_STATE.LOADED);
+  const siteOptions = [
+    ...offeredSites,
+    ...memberSites.filter((memberSite) => !offeredSites.some((site) => site.id === memberSite.id))
+  ].map((site) => ({ value: site.id, label: site.name }));
+
   const describeRequired = (fieldKey) => `${t(fieldKey)} ${t('common.isRequired')}`;
 
   const validateForm = () => {
@@ -150,19 +198,21 @@ const UserForm = ({ open, onClose, user, onSave, onDelete }) => {
     if (formData.baseRole === SiteRoles.SITE_ADMIN && formData.siteAdminRoles.length === 0) {
       newErrors.siteAdminRoles = t('userManagement.selectAtLeastOneSite');
     }
+    if (sendsSites && formData.siteIds.length === 0) newErrors.siteIds = t('userManagement.memberOfSitesRequired');
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = async () => {
     if (!validateForm()) return;
-    const { baseRole, siteAdminRoles, password, ...userFields } = formData;
+    const { baseRole, siteAdminRoles, password, siteIds, ...userFields } = formData;
     const generatedInitials = `${formData.firstName.charAt(0)}${formData.lastName.charAt(0)}`.toUpperCase();
     const userData = {
       ...userFields,
       ...(password ? { password } : {}),
       avatar: formData.avatar || generatedInitials,
-      roles: buildRoles(baseRole, siteAdminRoles)
+      roles: buildRoles(baseRole, siteAdminRoles),
+      ...(sendsSites ? { siteIds } : {})
     };
 
     setIsSaving(true);
@@ -295,6 +345,25 @@ const UserForm = ({ open, onClose, user, onSave, onDelete }) => {
               </>
             )}
           </Stack>
+        )}
+
+        {canChooseSites && (
+          <MultiSelect
+            label={t('userManagement.memberOfSites')}
+            description={t('userManagement.memberOfSitesDescription')}
+            placeholder={formData.siteIds.length === 0 ? t('userManagement.memberOfSitesPlaceholder') : undefined}
+            required
+            data={siteOptions}
+            value={formData.siteIds}
+            onChange={(siteIds) => updateField('siteIds', siteIds)}
+            disabled={Boolean(formData.id) && sitesState !== SITES_STATE.LOADED}
+            error={
+              errors.siteIds ||
+              (Boolean(formData.id) && sitesState === SITES_STATE.FAILED ? t('userManagement.memberOfSitesUnavailable') : undefined)
+            }
+            searchable
+            clearable
+          />
         )}
 
         <TextInput

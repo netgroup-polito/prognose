@@ -26,6 +26,13 @@ export const fetchUsers = (filters = {}) => {
 export const fetchUser = (id) => apiRequest(`/users/${id}`);
 
 /**
+ * Get the sites a user belongs to
+ * @param {string} id - User ID
+ * @returns {Promise<Array>} The user's sites
+ */
+export const fetchUserSites = (id) => apiRequest(`/users/${id}/sites`);
+
+/**
  * Get current user profile
  * @returns {Promise<Object>} Current user profile
  */
@@ -79,7 +86,7 @@ export const createUser = (userData) => {
         password: userData.password,
         roles: userData.roles || ['USER'],
         avatar: userData.avatar || '',
-        siteId: userData.siteId || ''
+        siteIds: userData.siteIds || []
     };
 
     return apiRequest('/users', 'POST', preparedData);
@@ -101,6 +108,7 @@ export const updateUser = (id, userData) => {
     if (userData.password) preparedData.password = userData.password;
     if (userData.roles) preparedData.roles = userData.roles;
     if (userData.avatar) preparedData.avatar = userData.avatar;
+    if (Array.isArray(userData.siteIds)) preparedData.siteIds = userData.siteIds;
 
     return apiRequest(`/users/${id}`, 'PUT', preparedData);
 };

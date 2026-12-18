@@ -180,6 +180,7 @@ func (feature *Feature) Register(router web.Router) {
 	router.Get("/users/me/ssh-keys", feature.listMyKeys)
 	router.Get("/users/by-role/{role}", feature.listPeopleWithRole)
 	router.Get("/users/{id}", feature.showPerson)
+	router.Get("/users/{id}/sites", feature.listSitesOfPerson)
 
 	router.Get("/sites", feature.listMySites)
 	router.Get("/sites/{id}", feature.showSite)
@@ -258,6 +259,26 @@ func (feature *Feature) showPerson(responseWriter http.ResponseWriter, request *
 	}
 
 	_ = wire.WriteJSON(responseWriter, http.StatusOK, describePerson(person))
+}
+
+// listSitesOfPerson lists the sites somebody belongs to, for the people allowed to change
+// them: a global administrator, or the person themselves reading their own.
+func (feature *Feature) listSitesOfPerson(responseWriter http.ResponseWriter, request *http.Request) {
+	caller, _ := auth.IdentityFrom(request.Context())
+	requestContext := request.Context()
+	userID := web.PathValue(request, "id")
+
+	if userID != caller.Subject && !feature.directory.HasGlobalAdministratorRole(requestContext, caller.Subject) {
+		wire.WriteStatusOnly(responseWriter, http.StatusForbidden)
+		return
+	}
+
+	sites := feature.directory.SitesOf(requestContext, userID)
+	responses := make([]SiteResponse, 0, len(sites))
+	for _, site := range sites {
+		responses = append(responses, describeSite(site))
+	}
+	_ = wire.WriteJSON(responseWriter, http.StatusOK, responses)
 }
 
 // listPeopleWithRole reproduces UserService.getUsersByRole, whose check reads

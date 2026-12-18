@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 
 	"github.com/netgroup-polito/prognose/backend/internal/auditlog"
@@ -224,6 +225,71 @@ func (feature *Feature) maySettleSiteMembership(requestContext context.Context, 
 
 	return feature.directory.HasGlobalAdministratorRole(requestContext, userID) ||
 		feature.directory.IsUserSiteAdministrator(requestContext, userID, siteID)
+}
+
+// joinSites adds somebody to each of the sites, stopping at the first that fails. It returns
+// that site, and whether every site was joined.
+func (feature *Feature) joinSites(requestContext context.Context, userID string, siteIDs []string) (string, bool) {
+	for _, siteID := range siteIDs {
+		if !feature.directory.AddPersonToSite(requestContext, userID, siteID) {
+			return siteID, false
+		}
+	}
+	return "", true
+}
+
+// settleSites makes somebody a member of exactly the sites given: it joins the ones they are
+// not in, then leaves the ones not listed, recording each change. It stops at the first change
+// that fails and returns that site, and whether every change was made.
+func (feature *Feature) settleSites(requestContext context.Context, userID string, siteIDs []string) (string, bool) {
+	current := map[string]bool{}
+	for _, site := range feature.directory.SitesOf(requestContext, userID) {
+		current[site.Identifier] = true
+	}
+
+	for _, siteID := range siteIDs {
+		if current[siteID] {
+			continue
+		}
+		if !feature.directory.AddPersonToSite(requestContext, userID, siteID) {
+			return siteID, false
+		}
+		feature.recordSiteMembership(requestContext, auditlog.ActionUpdate, userID, siteID)
+	}
+
+	for siteID := range current {
+		if containsText(siteIDs, siteID) {
+			continue
+		}
+		if !feature.directory.RemovePersonFromSite(requestContext, userID, siteID) {
+			return siteID, false
+		}
+		feature.recordSiteMembership(requestContext, auditlog.ActionDelete, userID, siteID)
+	}
+
+	return "", true
+}
+
+// recordSiteMembership writes the audit entry for somebody joining or leaving a site, in the
+// form the membership endpoints write it.
+func (feature *Feature) recordSiteMembership(requestContext context.Context, action auditlog.Action,
+	userID string, siteID string) {
+
+	details := "Added user " + userID + " to site " + siteID
+	if action == auditlog.ActionDelete {
+		details = "Deleted user " + userID + " from site " + siteID
+	}
+	if err := feature.audit.Record(requestContext, auditlog.RecordedAction{
+		Kind:       auditlog.KindAdministrator,
+		Action:     action,
+		EntityType: "SITE-USER",
+		EntityID:   siteID,
+		Details:    details,
+		SiteName:   feature.siteNameOrUnknown(requestContext, siteID),
+	}); err != nil {
+		feature.logger.Error("recording an audit entry failed",
+			slog.String("error.message", err.Error()))
+	}
 }
 
 func (feature *Feature) siteNameOrUnknown(requestContext context.Context, siteID string) string {

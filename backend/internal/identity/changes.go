@@ -67,6 +67,20 @@ func (feature *Feature) createPerson(responseWriter http.ResponseWriter, request
 		return
 	}
 
+	for _, siteID := range wanted.SiteIDs {
+		if _, known := feature.directory.SiteByIdentifier(requestContext, siteID); !known {
+			_ = wire.WriteJSON(responseWriter, http.StatusBadRequest,
+				wire.NewAPIResponseWithData(false, "Validation failed",
+					wire.ValidationFailures{"siteIds": "Unknown site: " + siteID}))
+			return
+		}
+		if !feature.maySettleSiteMembership(requestContext, caller.Subject, siteID) {
+			_ = wire.WriteJSON(responseWriter, http.StatusForbidden,
+				wire.NewAPIResponse(false, "You can only add a new user to sites you administer"))
+			return
+		}
+	}
+
 	if _, taken := feature.directory.PersonByUsername(requestContext, valueOrEmpty(wanted.Username)); taken {
 		_ = wire.WriteJSON(responseWriter, http.StatusConflict,
 			wire.NewAPIResponse(false, "Username or Email already used"))
@@ -93,7 +107,21 @@ func (feature *Feature) createPerson(responseWriter http.ResponseWriter, request
 		return
 	}
 
+	if failedSiteID, joinedAll := feature.joinSites(requestContext, userID, wanted.SiteIDs); !joinedAll {
+		message := "Failed to create user: could not add them to site " + feature.siteNameOrUnknown(requestContext, failedSiteID)
+		if err := feature.directory.RemovePerson(requestContext, userID); err != nil {
+			feature.logger.Error("could not remove a user whose sites could not be set",
+				slog.String("user.id", userID), slog.String("error.message", err.Error()))
+			message += ". The user was created anyway and must be removed by hand"
+		}
+		_ = wire.WriteJSON(responseWriter, http.StatusInternalServerError, wire.NewAPIResponse(false, message))
+		return
+	}
+
 	feature.record(requestContext, auditlog.KindAdministrator, auditlog.ActionCreate, "USER", userID, "")
+	for _, siteID := range wanted.SiteIDs {
+		feature.recordSiteMembership(requestContext, auditlog.ActionUpdate, userID, siteID)
+	}
 
 	created, known := feature.directory.Person(requestContext, userID)
 	if !known {
@@ -132,6 +160,28 @@ func (feature *Feature) changePerson(responseWriter http.ResponseWriter, request
 		_ = wire.WriteJSON(responseWriter, http.StatusForbidden,
 			wire.NewAPIResponse(false, "User does not have enough privileges"))
 		return
+	}
+
+	if wanted.SiteIDs != nil {
+		if !feature.directory.HasGlobalAdministratorRole(requestContext, caller.Subject) {
+			_ = wire.WriteJSON(responseWriter, http.StatusForbidden,
+				wire.NewAPIResponse(false, "Only a global administrator can change the sites of a user"))
+			return
+		}
+		for _, siteID := range wanted.SiteIDs {
+			if _, known := feature.directory.SiteByIdentifier(requestContext, siteID); !known {
+				_ = wire.WriteJSON(responseWriter, http.StatusBadRequest,
+					wire.NewAPIResponseWithData(false, "Validation failed",
+						wire.ValidationFailures{"siteIds": "Unknown site: " + siteID}))
+				return
+			}
+		}
+		if failedSiteID, settled := feature.settleSites(requestContext, userID, wanted.SiteIDs); !settled {
+			_ = wire.WriteJSON(responseWriter, http.StatusInternalServerError,
+				wire.NewAPIResponse(false, "Failed to update user: could not change their membership of site "+
+					feature.siteNameOrUnknown(requestContext, failedSiteID)))
+			return
+		}
 	}
 
 	feature.applyPersonChanges(responseWriter, requestContext, userID, wanted,
