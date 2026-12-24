@@ -10,7 +10,7 @@
     "install-browser": "playwright install --with-deps chromium"
   },
   "devDependencies": {
-    "@playwright/test": "^1.49.1"
+    "@playwright/test": "^1.66.1"
   },
   "license": "Apache-2.0"
 }
